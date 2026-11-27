@@ -71,6 +71,8 @@ class Watch(WatchTemplate):
 
     @handle("remix_button", "click")
     def remix_button_click(self, **event_args):
+        if not tl.may_make_movie():
+            return
         self.remix_button.enabled = False
         self.remix_button.text = "Copying..."
         r = tl.attempt(lambda: tl.TL.remixMovie(tl.js_value(self.data), self.key))

@@ -80,6 +80,18 @@ editor engines are JavaScript).
 - **Users:** search, make admin, disable an account.
 - **Demo data:** 4 fictional creators and 15 featured cartoons (made of the premade cast, props, scenes and sounds); remove or reload. New cartoons reach a site that already has the demo by themselves (`DEMO_SET` top-up).
 
+## Lifetime access ($34)
+
+Off until the App Secret `stripe_secret_key` is set: until then everything stays free, with no prices or locks.
+Setup: `APP_MAKER/money/lifetime/STRIPE_SETUP.md`. Code: `server_code/Lifetime.py` + `lifetime_config.py`,
+`client_code/lifetime.py`, `Dialogs/LifetimeOffer` + `LifetimeSales` (Admin -> Overview -> "Lifetime sales ($34)").
+
+- **Free:** the character builder with 3 body types (Hero, Stickman, Robot), the animator and studio, one cartoon with video export.
+- **Paid (once):** unlimited cartoons (New movie, Idea machine, Remix it; `tl.may_make_movie`, server `Toons.movie_save`)
+  and all 12 body types (`Dialogs/PickStarter`).
+- Buy: Profile -> "Lifetime access" (shown only when the gate is on).
+
+
 ## Setting it up in Anvil (once)
 
 1. In the Anvil editor: **Create app → Clone from GitHub**, and paste `https://github.com/arkulinskis/toonyloony`.

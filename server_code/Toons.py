@@ -13,12 +13,14 @@ import anvil.tables as tables
 
 from . import common as C
 from . import DemoData
+from . import Lifetime
 
 UID = re.compile(r"^[a-z]_[a-z0-9]{6,32}$")
 THUMB = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 MAX_CHARS, MAX_MOVIES = 80, 80
 MAX_CHAR_BYTES, MAX_MOVIE_BYTES = 400000, 1500000
 MAX_DUR = 180
+FREE_MOVIES = 1   # lifetime access: free people keep one cartoon once the gate is on (Lifetime.py)
 
 
 def uid_ok(v):
@@ -151,6 +153,10 @@ def movie_get(uid):
 @anvil.server.callable(require_user=True)
 def movie_save(doc):
     me = C.require_user()
+    uid = uid_ok(doc.get("id")) if isinstance(doc, dict) else None
+    if uid and app_tables.movies.get(owner=me, uid=uid) is None and not Lifetime.unlocked(me):
+        if len([r for r in app_tables.movies.search(owner=me) if not r["is_demo"]]) >= FREE_MOVIES:
+            return C.fail(Lifetime.LOCKED_MESSAGE)
     row, err = _save(app_tables.movies, me, doc, MAX_MOVIE_BYTES, MAX_MOVIES, "movie")
     if err:
         return err

@@ -87,8 +87,25 @@ def pick_starter():
     return alert(PickStarter(), buttons=[], large=True, role="app-dialog", dismissible=True)
 
 
+FREE_MOVIES = 1  # lifetime access: free people keep one cartoon (only once the gate is on, see lifetime.py)
+
+
+def may_make_movie():
+    """Lifetime gate for a new cartoon: True while unlocked (always, with the gate off); otherwise the first one is free."""
+    from . import lifetime
+    if lifetime.unlocked():
+        return True
+    try:
+        count = len(py_value(TL.store.home().movies) or [])
+    except Exception:
+        count = 0
+    return count < FREE_MOVIES or lifetime.gate("Unlimited cartoons")
+
+
 def new_movie():
     """The New movie dialog. Opens the studio with the saved movie; returns its id (or None)."""
+    if not may_make_movie():
+        return None
     from .Dialogs.NewMovie import NewMovie
     movie_id = alert(NewMovie(), buttons=[], large=True, role="app-dialog", dismissible=True)
     if movie_id == "idea":  # "Give me an idea" in the dialog
@@ -100,6 +117,8 @@ def new_movie():
 
 def idea_machine():
     """The Idea machine: spin a story, then film it (TL.makeIdeaMovie) and open the studio. Returns the movie id or None."""
+    if not may_make_movie():
+        return None
     from .Dialogs.IdeaMachine import IdeaMachine
     dlg = IdeaMachine()
     idea = alert(dlg, buttons=[], large=True, role="app-dialog", dismissible=True)

@@ -102,6 +102,7 @@ Export sizes = TL.FORMATS[].out. Old movies need nothing (wide).
 
 ## Recipes
 
+- **Lifetime gate ($34, off until `stripe_secret_key`):** a new paid feature starts its client handler with `if not lifetime.gate("Feature"): return` (`from ... import lifetime`) and the server work with `if not Lifetime.unlocked(me): return C.fail(Lifetime.LOCKED_MESSAGE)`; list it in `server_code/lifetime_config.py` PAID. Movie limit: `tl.may_make_movie` + `Toons.movie_save`.
 - **New page:** `Pages/X/` (template with the Shell layout + Python taking `args=()`), register in router PAGES/_form
   (+ NAV), add to tools/ui/phone.js, a11y.js, design.js and a journey line in flow.js.
 - **New dialog:** `Dialogs/X`, closes with `self.raise_event("x-close-alert", value=...)`; open with
