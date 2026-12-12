@@ -130,7 +130,7 @@
       ch = c; ch.look = Object.assign({}, TL.DEFAULT_LOOK, ch.look || {}); if (!tabs().some(function (x) { return x[0] === tab; })) tab = tabs()[0][0];
       draw(); raf = requestAnimationFrame(tick);
     });
-    return { ready: ready, destroy: function () { cancelAnimationFrame(raf); clearTimeout(saveT); if (dirty && ch) save().catch(function () {}); } };
+    return { ready: ready, destroy: function () { cancelAnimationFrame(raf); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
   });
 })();
 /* ===== animate ===== */
@@ -359,7 +359,7 @@
       drawPage(); wire(); raf = requestAnimationFrame(render);
       view.querySelector('[data-saved]').textContent = 'Saved ✓';
     });
-    return { ready: ready, destroy: function () { cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); clearTimeout(saveT); if (dirty && ch) save().catch(function () {}); } };
+    return { ready: ready, destroy: function () { cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
   });
 })();
 /* ===== studio ===== */
@@ -943,7 +943,7 @@
     return { ready: ready, destroy: function () {
       dead = true; cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(saveT); document.removeEventListener('keydown', onKey);
       if (mixer) mixer.stop(); TL.stopPreview(); if (ro) ro.disconnect(); delete window.TL_STUDIO;
-      if (dirty && movie) save().catch(function () {});
+      if (dirty && movie) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); });
     } };
   });
 })();

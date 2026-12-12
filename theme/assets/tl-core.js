@@ -176,14 +176,17 @@
   TL.importGuest = function (progress) {
     return TL.guestStuff().then(function (g) {
       var steps = [], done = 0, total = g.blobs.length + g.chars.length + g.movies.length;
-      g.blobs.forEach(function (b) { steps.push(function () { return UI.upload('asset_upload', b.blob, { id: b.id, kind: b.kind, name: b.name, dur: b.dur }).catch(function () {}); }); });
+      var kept = {};  // blobs whose upload failed stay on this device (deleting them would lose the file)
+      g.blobs.forEach(function (b) { steps.push(function () { return UI.upload('asset_upload', b.blob, { id: b.id, kind: b.kind, name: b.name, dur: b.dur }).catch(function (e) {
+        if (!/already uploaded/.test(String((e && e.message) || ''))) { kept[b.id] = true; console.warn('importGuest: upload failed, kept locally', b.id, e); }
+      }); }); });
       g.chars.forEach(function (c) { steps.push(function () { return UI.apiQuiet('char_save', c); }); });
       g.movies.forEach(function (m) { steps.push(function () { return UI.apiQuiet('movie_save', m); }); });
       return steps.reduce(function (p, step) {
         return p.then(step).then(function () { done++; if (progress) progress(done, total); });
       }, Promise.resolve()).then(function () {
-        return Promise.all(g.chars.map(function (c) { return local.del('char', c.id); }).concat(g.movies.map(function (m) { return local.del('movie', m.id); }), g.blobs.map(function (b) { return local.delBlob(b.id); })));
-      }).then(function () { return total; });
+        return Promise.all(g.chars.map(function (c) { return local.del('char', c.id); }).concat(g.movies.map(function (m) { return local.del('movie', m.id); }), g.blobs.filter(function (b) { return !kept[b.id]; }).map(function (b) { return local.delBlob(b.id); })));
+      }).then(function () { return total - Object.keys(kept).length; });
     });
   };
 })();
