@@ -753,27 +753,32 @@
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 3.2; ctx.strokeStyle = INK;
     var segI = 0;
     solved.forEach(function (sv) {
-      var b = sv.b, back = b.side === 'back';
-      if (b.kind === 'root') return;
+      if (sv.b.kind === 'root') return;
       ctx.save(); ctx.translate(sv.x, sv.y); ctx.rotate(sv.a);
-      if (b.kind === 'torso') drawTorso(ctx, sv, L, st.t);
-      else if (b.kind === 'head') {
-        ctx.translate(sv.len * .5, 0); ctx.rotate(Math.PI / 2);
-        if (o.flip) { /* faces still look forward when flipped: the mirror handles it */ }
-        TL.drawFace(ctx, sv.len * 1.08, L, st);
-      }
-      else if (b.kind === 'seg') drawSeg(ctx, sv, L, segI++);
-      else if (b.kind === 'extra') drawExtra(ctx, sv, L, st.t);
-      else if (b.kind === 'prop') { var ps = L.size || 1; ctx.scale(ps, ps); if (TL.drawProp) TL.drawProp(ctx, L.prop, L, st.t); }
-      else {
-        drawLimb(ctx, sv, L, back);
-        if (b.cap === 'hand') drawHand(ctx, sv, L, back);
-        if (b.cap === 'foot') drawFoot(ctx, sv, L, back);
-      }
+      TL.drawPart(ctx, sv, L, st, sv.b.kind === 'seg' ? segI++ : 0);
       ctx.restore();
     });
     ctx.restore();
     return solved;
+  };
+  /* One part in its own bone frame (the bone runs along +x from 0,0). L: the full look, st: {mouth, blink, t},
+     segI: which caterpillar segment (they alternate colours). drawChar and the 3D engine (tl-3d.js) both use it. */
+  TL.drawPart = function (ctx, sv, L, st, segI) {
+    var b = sv.b, back = b.side === 'back';
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 3.2; ctx.strokeStyle = INK;
+    if (b.kind === 'torso') drawTorso(ctx, sv, L, st.t);
+    else if (b.kind === 'head') {
+      ctx.translate(sv.len * .5, 0); ctx.rotate(Math.PI / 2);
+      TL.drawFace(ctx, sv.len * 1.08, L, st);  // faces still look forward when flipped: the mirror handles it
+    }
+    else if (b.kind === 'seg') drawSeg(ctx, sv, L, segI || 0);
+    else if (b.kind === 'extra') drawExtra(ctx, sv, L, st.t);
+    else if (b.kind === 'prop') { var ps = L.size || 1; ctx.scale(ps, ps); if (TL.drawProp) TL.drawProp(ctx, L.prop, L, st.t); }
+    else {
+      drawLimb(ctx, sv, L, back);
+      if (b.cap === 'hand') drawHand(ctx, sv, L, back);
+      if (b.cap === 'foot') drawFoot(ctx, sv, L, back);
+    }
   };
 
   /* ------------------------------------------------------------------ poses and keyframes

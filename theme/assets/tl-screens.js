@@ -670,9 +670,9 @@
     function drawPanel() {
       var p = view.querySelector('[data-panel]'); if (!p) return;
       if (tab === 'item' && !findItem()) tab = 'actor';
-      var tabs = [['actor', '🎭 Actor'], ['cast', '➕ Cast'], ['scene', '🏞️ Scene'], ['sounds', '🔊 Sounds'], ['bubbles', '💬 Bubbles']];
+      var tabs = [['actor', '🎭 Actor'], ['cast', '➕ Cast'], ['scene', '🏞️ Scene'], ['sounds', '🔊 Sounds'], ['bubbles', '💬 Bubbles'], ['look3d', '🧊 3D']];
       var html = '<div class="st-tabs">' + tabs.map(function (x) { return '<button class="tl-chip' + (x[0] === tab ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
-      html += ({ actor: panelActor, cast: panelCast, scene: panelScene, sounds: panelSounds, bubbles: panelBubbles, item: panelItem }[tab] || panelActor)();
+      html += ({ actor: panelActor, cast: panelCast, scene: panelScene, sounds: panelSounds, bubbles: panelBubbles, item: panelItem, look3d: panel3d }[tab] || panelActor)();
       p.innerHTML = html;
       p.querySelectorAll('[data-bgcv]').forEach(function (b) { b.replaceWith(TL.bgThumb(b.getAttribute('data-bgcv'), 192, 108)); });
     }
@@ -725,6 +725,39 @@
         '<label class="ui-check" style="margin-top:10px"><input type="checkbox" data-depth' + (movie.depth !== false ? ' checked' : '') + '> Characters lower on the screen stand in front</label>' +
         '<label class="ui-check" style="margin-top:8px"><input type="checkbox" data-paths' + (showPaths ? ' checked' : '') + '> Show the picked actor\'s path</label>';
     }
+    /* The 3D tab: the switch (this browser) and the movie's own 3D look (saved with it: movie.look3d, see tl-3d-boot.js). */
+    function panel3d() {
+      var R3 = TL.r3d;
+      if (!R3) return '';
+      if (!R3.supported() || R3.failed()) return '<div class="t3-intro"><b>🧊 3D</b><p class="small">' + esc(R3.problem()) + '</p></div>';
+      var on = R3.on(), lk = R3.look(movie);
+      var html = '<label class="ui-check t3-switch"><input type="checkbox" data-3don' + (on ? ' checked' : '') + '> Show my cartoons in 3D</label>' +
+        '<p class="small muted t3-note">Your cartoon stays the same: same moves, same places. 3D adds light, shadows and depth. Saved videos can be 2D or 3D.</p>';
+      if (!on) return html + '<div class="t3-intro"><b>Made your cartoon in 2D? Now try it in 3D!</b><p class="small">Pick how it feels, then play with the light, fog, reflections and shadows.</p>' +
+        '<button class="ui-btn primary block" data-a="3don">🧊 Turn on 3D</button></div>';
+      function chips(key, list) {
+        return '<div class="t3-chips" role="group">' + list.map(function (x) {
+          var cur = lk[key] === x.id;
+          return '<button type="button" class="tl-chip' + (cur ? ' on' : '') + '" data-3dpick="' + key + ':' + x.id + '" aria-pressed="' + cur + '"' + (x.use ? ' title="' + esc(x.use) + '"' : '') + '>' + x.emoji + ' ' + esc(x.name) + '</button>';
+        }).join('') + '</div>';
+      }
+      function slider(key) {
+        var d = R3.SLIDERS[key], v = lk[key];
+        return '<label class="tl-range t3-range"><span>' + esc(d[1]) + '</span><input type="range" min="' + d[2] + '" max="' + d[3] + '" step="' + d[4] + '" value="' + v + '" data-3d="' + key + '" aria-label="' + esc(d[1]) + '"><output>' + say3d(key, v) + '</output></label>';
+      }
+      return html +
+        '<div class="tl-step">Feel</div>' + chips('style', R3.STYLES) + slider('puff') +
+        '<div class="tl-step">Light</div>' + chips('light', R3.LIGHTS) + slider('sun') + slider('high') + slider('bright') + slider('warm') +
+        '<div class="tl-step">In the air</div>' + chips('air', R3.AIRS) + (lk.air !== 'none' ? slider('airAmt') : '') + slider('fog') +
+        '<div class="tl-step">Reflections and shadows</div>' + slider('reflect') + slider('shadow') + slider('soft') +
+        '<button class="ui-btn sm" data-a="3dreset" style="margin-top:12px">↺ Back to the suggested look</button>';
+    }
+    function say3d(key, v) {
+      var d = TL.r3d.SLIDERS[key], u = (v - d[2]) / (d[3] - d[2]);
+      return u < .2 ? d[5] : u > .8 ? d[6] : Math.round(u * 100) + '%';
+    }
+    function on3d() { needs = true; if (tab === 'look3d' && movie) drawPanel(); }
+    window.addEventListener('tl3d', on3d);
     function soundRow(s, kind) {
       return '<div class="st-li"><button class="ui-btn ghost icon sm" data-prev="' + esc(s.id) + '" aria-label="Listen">' + UI.icon('play') + '</button><span class="em">' + (s.emoji || (kind === 'voice' ? '🎙️' : '🔊')) + '</span>' +
         '<span class="nm">' + esc(s.name) + '</span><span class="small muted">' + (s.dur ? s.dur.toFixed(1) + 's' : '') + '</span><button class="ui-btn sm" data-addclip="' + esc(s.id) + '" data-kind="' + kind + '">' + UI.icon('plus') + '</button></div>';
@@ -853,6 +886,7 @@
       if (b.hasAttribute('data-prev')) { var k2 = findItem(); TL.preview(g('data-prev'), item && item.type === 'clip' && k2 ? { rate: k2.rate, fx: k2.fx, vol: k2.vol } : {}); return; }
       if (b.hasAttribute('data-addclip')) { addClip(g('data-addclip'), g('data-kind')); return; }
       if (b.hasAttribute('data-addbub')) { addBubble(g('data-addbub')); return; }
+      if (b.hasAttribute('data-3dpick')) { var p3 = g('data-3dpick').split(':'); change(function () { TL.r3d.pick(movie, p3[0], p3[1]); }); return; }
       var a = sel && actorById(sel), it = findItem();
       if (b.hasAttribute('data-recanim') && a) { set(function () { a.rec.anim = g('data-recanim'); }); drawPanel(); return; }
       if (b.hasAttribute('data-recspeed') && a) { set(function () { a.rec.speed = +g('data-recspeed'); }); drawPanel(); return; }
@@ -862,6 +896,8 @@
       if (b.hasAttribute('data-bstyle') && it) { change(function () { it.style = g('data-bstyle'); }); return; }
       if (b.hasAttribute('data-fx') && it) { var fx = TL.VOICE_FX.filter(function (x) { return x[0] === g('data-fx'); })[0]; change(function () { it.rate = fx[3]; it.fx = fx[4] || ''; }); TL.preview(it.asset, { rate: fx[3], fx: fx[4] }); return; }
       var act = g('data-a'); if (!act) return;
+      if (act === '3don') { TL.r3d.set(true); drawPanel(); needs = true; return; }
+      if (act === '3dreset') { change(function () { delete movie.look3d; }); return; }
       if (act === 'shape') { item = null; tab = 'scene'; drawPanel(); drawTimeline(); var sh = view.querySelector('#st-shape'); if (sh && sh.scrollIntoView) sh.scrollIntoView({ block: 'nearest' }); var on = view.querySelector('[data-format].on'); if (on) on.focus(); }
       else if (act === 'closeitem') { item = null; tab = sel ? 'actor' : 'bubbles'; drawPanel(); drawTimeline(); }
       else if (act === 'delitem' && it) {
@@ -900,6 +936,7 @@
       else if (el.matches('[data-vol]') && it) { set(function () { it.vol = +el.value; }); el.nextElementSibling.textContent = Math.round(el.value * 100) + '%'; }
       else if (el.matches('[data-len]') && it) { set(function () { it.len = +el.value; }); el.nextElementSibling.textContent = el.value + 's'; drawTimeline(); }
       else if (el.matches('[data-btext]') && it) { set(function () { it.text = el.value.slice(0, 140); }); }
+      else if (el.matches('[data-3d]')) { var k3 = el.getAttribute('data-3d'); set(function () { movie.look3d = movie.look3d || {}; movie.look3d[k3] = +el.value; }); el.nextElementSibling.textContent = say3d(k3, +el.value); }
       else if (el.matches('[data-blen]') && it) { set(function () { it.t1 = it.t0 + +el.value; }); el.nextElementSibling.textContent = (+el.value).toFixed(1) + 's'; drawTimeline(); }
     });
     view.addEventListener('change', function (e) {
@@ -907,9 +944,10 @@
       if (el.matches('[data-idle]') && a) change(function () { a.idle = el.value; });
       else if (el.matches('[data-depth]')) change(function () { movie.depth = el.checked; });
       else if (el.matches('[data-paths]')) { showPaths = el.checked; needs = true; }
+      else if (el.matches('[data-3don]')) { TL.r3d.set(el.checked); drawPanel(); needs = true; }
       else if (el.matches('[data-clipactor]') && it) change(function () { it.actor = el.value || null; });
       else if (el.matches('[data-bactor]') && it) change(function () { it.actor = el.value || null; });
-      else if (el.matches('[data-btext],[data-size],[data-dur],[data-vol],[data-len],[data-blen],[data-camera]')) { hist.push(JSON.stringify(movie)); drawTimeline(); drawTop(); }
+      else if (el.matches('[data-btext],[data-size],[data-dur],[data-vol],[data-len],[data-blen],[data-camera],[data-3d]')) { hist.push(JSON.stringify(movie)); drawTimeline(); drawTop(); }
     });
     function onKey(e) {
       if (!movie || e.target.matches('input, textarea, select') || document.querySelector('.ui-modal-wrap')) return;
@@ -941,7 +979,7 @@
       return Promise.all([bg, TL.preloadAudio(movie)]).then(function () { needs = true; drawTimeline(); });
     });
     return { ready: ready, destroy: function () {
-      dead = true; cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(saveT); document.removeEventListener('keydown', onKey);
+      dead = true; cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(saveT); document.removeEventListener('keydown', onKey); window.removeEventListener('tl3d', on3d);
       if (mixer) mixer.stop(); TL.stopPreview(); if (ro) ro.disconnect(); delete window.TL_STUDIO;
       if (dirty && movie) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); });
     } };

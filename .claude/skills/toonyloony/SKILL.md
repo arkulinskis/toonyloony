@@ -130,6 +130,35 @@ Export sizes = TL.FORMATS[].out. Old movies need nothing (wide).
   once per session, 20/hour, never the owner) and `_remix_source` (credit line resolved at watch time). `movies.remixes`
   is read/written in try/except so the app works before the Schema Mismatch is accepted.
 
+## 3D (2026-12-18; the user's ask: "a 3d option just like Little Hero App")
+
+- **The user's calls:** for everyone, **off by default** (UI.store "tl3d"); shown wherever a cartoon plays (studio stage,
+  Watch/Theater players, landing stage, video export); builder and animator stay 2D; camera flat-on, lining up with 2D;
+  the creator picks the feel, light, air, reflections and shadows per movie *after* the 2D cartoon is made (studio 🧊 3D tab).
+- **Files:** `tl-3d-boot.js` (always loaded, small: switch, looks, `TL.r3d.draw`, lazy loading via `window.TL3D_FILES` in
+  head_html), `tl-3d.js` (the engine, on demand), `three-tl.js` (three r171 parts listed in `tools/3d/three-entry.js`;
+  rebuild with `cd tools/3d && npm install && node bundle.mjs` only when that list changes). assets.py refreshes all ?v=.
+- **The 2D drawing is the truth.** `TL.renderFrame` sorts and positions as before; with 3D on it asks `TL.r3d.draw` to
+  paint background + actors, then draws paths, selection and bubbles in 2D on top. Hit boxes are the 2D ones.
+  Each part is drawn by `TL.drawPart` (tl-rig.js, shared with drawChar) into its own canvas and **inflated** (distance
+  from the edge -> rounded height field), so every head, hat, prop and extra works in 3D without models. Heads keep one
+  texture per mouth/blink state; parts that change with time (ghost hem, flames, spinning props) redraw every frame.
+- **Camera:** horizon at stage y 0, focal 1200, camera height 600: looks ~27° down at the floor (a lower camera squashed
+  floor shadows into lines). Feet at stage y stand at depth `1200*600/y`, scaled so they are exactly their 2D size. The
+  background is projected from the camera onto a floor (rows at the matching depth) and a wall (fold at stage y 450).
+- **Shadows:** a part is a relief facing the camera, so each actor gets invisible **caster** copies turned (about its hip
+  point) to face the sun; shadows land on a see-through **shadow catcher** (ShadowMaterial) over the background, so the
+  shadow slider is exactly their strength. The sun comes from the side (shadows thrown forward leave the frame).
+- **Reflections:** actors rendered mirrored under the floor into a half-size texture (unlit, fading with distance below
+  the feet), blurred and blended below the fold.
+- **Look:** `TL.r3d.look(movie)` = movie.look3d over the light's defaults over the background's suggestion (`BY_BG`).
+  Picking a light or style resets its sliders (`TL.r3d.pick`). Video export: `TL.exportVideo(..., look '2d'|'3d')`;
+  the Export dialog offers both. `TL.movieThumb` (saved) and small posters always 2D (`flat`).
+- **Looking at it:** `node tools/3d/shot.mjs out.png "sheet([{title:'x', movie: demo('b:park', {light:'golden'}), three: true}])"`
+  (real GPU, no server; `tools/3d/preview.html` has `demo()` and `sheet()`; `TL.r3d.engine._debug` for probing).
+  In the app: `GL=1 python -I tools/ui_test.py --only flow.js` runs flow.js's 3D section with WebGL (without GL it checks
+  the "no WebGL 2" message).
+
 ## Gotchas
 
 - Guests: everything goes through `TL.store`; never call the toon server functions from a page for data guests also have.

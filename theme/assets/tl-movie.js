@@ -175,16 +175,19 @@
   }
   /* Draw the movie at time t in stage units (the caller maps the frame onto its canvas: TL.frameTransform).
      Returns hit boxes per actor. o: {frame (default: the movie's own shape), sel (actor id),
-     live: {actorId: {x, y, f, anim, speed, local}} (recording), paths (bool), noBubbles} */
+     live: {actorId: {x, y, f, anim, speed, local}} (recording), paths (bool), noBubbles,
+     flat (always 2D: saved thumbnails)}. With the 3D switch on (tl-3d-boot.js) the background and the actors are
+     painted in 3D by TL.r3d.draw; everything else here (order, hit boxes, paths, bubbles) stays the same. */
   TL.renderFrame = function (ctx, movie, chars, t, o) {
     o = o || {};
     var fr = o.frame || TL.frameOf(movie);
-    TL.drawBackground(ctx, movie.bg, W, H, fr);
     var list = (movie.actors || []).map(function (a) {
       var st = (o.live && o.live[a.id]) || TL.actorAt(a, t);
       return { a: a, st: st };
     });
     list.sort(function (p, q) { return movie.depth !== false ? (p.st.y + (p.a.z || 0) * 1000) - (q.st.y + (q.a.z || 0) * 1000) : (p.a.z || 0) - (q.a.z || 0); });
+    var three = !o.flat && TL.r3d && TL.r3d.draw(ctx, movie, chars, t, fr, list, o);
+    if (!three) TL.drawBackground(ctx, movie.bg, W, H, fr);
     if (o.paths && o.sel) {
       var sa = (movie.actors || []).filter(function (a) { return a.id === o.sel; })[0];
       if (sa) {
@@ -200,7 +203,7 @@
       var a = it.a, st = it.st, ch = TL.charFor(chars, a.char), anim = TL.findAnim(ch, st.anim);
       var pose = TL.animPose(ch, anim, st.local, st.speed), s = (a.s || 1), flip = st.f < 0;
       var mouth = TL.mouthAt ? TL.mouthAt(movie, a.id, t) : 0;
-      TL.drawChar(ctx, ch, pose, { x: st.x, y: st.y, s: s, flip: flip, t: t, mouth: mouth, blink: blinkAt(a.id, t), shadow: TL.isAir && TL.isAir(ch) ? null : TL.footY(ch) });
+      if (!three) TL.drawChar(ctx, ch, pose, { x: st.x, y: st.y, s: s, flip: flip, t: t, mouth: mouth, blink: blinkAt(a.id, t), shadow: TL.isAir && TL.isAir(ch) ? null : TL.footY(ch) });
       var bb = TL.bounds(ch, pose), bx = flip ? st.x - (bb.x + bb.w) * s : st.x + bb.x * s;
       var hit = { id: a.id, x: bx, y: st.y + bb.y * s, w: bb.w * s, h: bb.h * s, cx: st.x, cy: st.y };
       hits.push(hit);
@@ -220,19 +223,20 @@
 
   /* ------------------------------------------------------------------ pictures */
   /* A w x h picture of the movie at time t. A shape that doesn't match the canvas (a Reel in a 16:9 tile) is shown
-     whole in the middle, on the dark "cinema" colour. */
-  TL.movieCanvas = function (movie, chars, t, w, h, fmt) {
+     whole in the middle, on the dark "cinema" colour. three: true = may be drawn in 3D (when the 3D switch is on),
+     '3d' = in 3D whatever the switch says (once loaded); small posters stay 2D so lists never start dozens of 3D renders. */
+  TL.movieCanvas = function (movie, chars, t, w, h, fmt, three) {
     var cv = document.createElement('canvas'); cv.width = w || 320; cv.height = h || 180;
     var ctx = cv.getContext('2d'), fr = TL.frameOf(movie, fmt), k = Math.min(cv.width / fr.w, cv.height / fr.h);
     var dw = fr.w * k, dh = fr.h * k, ox = (cv.width - dw) / 2, oy = (cv.height - dh) / 2;
     if (dw < cv.width - 1 || dh < cv.height - 1) { ctx.fillStyle = '#0d0f24'; ctx.fillRect(0, 0, cv.width, cv.height); }
     ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, dw, dh); ctx.clip();
     ctx.setTransform(k, 0, 0, k, ox - fr.x * k, oy);
-    TL.renderFrame(ctx, movie, chars, t == null ? Math.min(1.5, (movie.dur || 2) / 2) : t, { frame: fr });
+    TL.renderFrame(ctx, movie, chars, t == null ? Math.min(1.5, (movie.dur || 2) / 2) : t, { frame: fr, flat: !three, three: three === '3d' });
     ctx.restore();
     return cv;
   };
-  TL.movieThumb = function (movie, chars, t) {
+  TL.movieThumb = function (movie, chars, t) {  // saved with the movie: always the 2D picture
     try { return TL.movieCanvas(movie, chars, t, 320, 180).toDataURL('image/jpeg', .72); } catch (e) { return null; }
   };
   /* Characters a movie needs, from a list of the user's own (presets are built in). */
@@ -246,6 +250,7 @@
       '<div class="big"><span>▶</span></div>' +
       '<div class="bar"><button type="button" data-pp aria-label="Play">▶</button><button type="button" class="ghosty" data-restart aria-label="Start again">⏮</button>' +
       '<input type="range" min="0" max="1000" value="0" data-scrub aria-label="Time"><span class="time" data-time></span>' +
+      (TL.r3d && TL.r3d.supported() ? '<button type="button" class="ghosty t3-btn" data-3d aria-pressed="false" title="Show in 3D">3D</button>' : '') +
       '<button type="button" class="ghosty" data-full aria-label="Full screen">⛶</button></div></div>';
     var root = host.firstChild, cv = root.querySelector('canvas'), ctx = cv.getContext('2d'), scrub = root.querySelector('[data-scrub]');
     var t = opts.start || 0, playing = false, raf = 0, last = 0, mixer = TL.mixer(movie), dur = Math.max(1, movie.dur || TL.movieEnd(movie) || 5), dead = false;
@@ -254,7 +259,10 @@
       TL.renderFrame(ctx, movie, chars, t, { frame: fr });
       scrub.value = Math.round(t / dur * 1000);
       root.querySelector('[data-time]').textContent = TL.fmtTime(t) + ' / ' + TL.fmtTime(dur);
+      var b3 = root.querySelector('[data-3d]'); if (b3) { var on3 = TL.r3d.on(); b3.setAttribute('aria-pressed', String(on3)); b3.title = on3 ? 'Back to 2D' : 'Show in 3D'; }
     }
+    function on3d() { if (!dead && !playing) draw(); }
+    window.addEventListener('tl3d', on3d);
     function tick(now) {
       if (!playing || dead) return;
       t += (now - last) / 1000; last = now;
@@ -273,6 +281,7 @@
     root.addEventListener('click', function (e) {
       if (e.target.closest('[data-pp]') || e.target === cv) { playing ? pause() : play(); }
       else if (e.target.closest('[data-restart]')) seek(0);
+      else if (e.target.closest('[data-3d]')) { TL.r3d.set(!TL.r3d.wanted()); draw(); if (TL.r3d.on() && UI.toast) UI.toast('🧊 3D is on. The creator picks the light and the feel in the studio’s 3D tab.'); }
       else if (e.target.closest('[data-full]')) { if (document.fullscreenElement) document.exitFullscreen(); else if (root.requestFullscreen) root.requestFullscreen(); }
     });
     scrub.addEventListener('input', function () { seek(scrub.value / 1000 * dur); });
@@ -281,18 +290,18 @@
       return Promise.all(imgs);
     }).then(draw);
     draw();
-    return { play: play, pause: pause, seek: seek, ready: ready, destroy: function () { dead = true; pause(); }, time: function () { return t; } };
+    return { play: play, pause: pause, seek: seek, ready: ready, destroy: function () { dead = true; pause(); window.removeEventListener('tl3d', on3d); }, time: function () { return t; } };
   };
 
   /* ------------------------------------------------------------------ export a video file (real time, in the browser) */
   TL.canExport = function () { return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream); };
-  /* fmt: the shape to record in (default: the movie's own). */
-  TL.exportVideo = function (movie, chars, onProgress, cancelled, fmt) {
+  /* fmt: the shape to record in (default: the movie's own). look: '2d' | '3d' (default: what the 3D switch says). */
+  TL.exportVideo = function (movie, chars, onProgress, cancelled, fmt, look) {
     var out = TL.formatOf(movie, fmt).out, fr = TL.frameOf(movie, fmt);
     var cv = document.createElement('canvas'); cv.width = out[0]; cv.height = out[1];
     var ctx = cv.getContext('2d'), dur = Math.max(1, movie.dur || TL.movieEnd(movie) || 5);
-    function paint(t) { TL.frameTransform(ctx, fr, cv.width, cv.height); TL.renderFrame(ctx, movie, chars, t, { frame: fr }); }
-    return TL.preloadAudio(movie).then(function () {
+    function paint(t) { TL.frameTransform(ctx, fr, cv.width, cv.height); TL.renderFrame(ctx, movie, chars, t, { frame: fr, flat: look === '2d', three: look === '3d' }); }
+    return Promise.all([TL.preloadAudio(movie), look === '2d' || !TL.r3d ? null : TL.r3d.prepare(look === '3d')]).then(function () {
       var stream = cv.captureStream(30), ac = TL.audioCtx(), dest = ac && ac.createMediaStreamDestination ? ac.createMediaStreamDestination() : null;
       var tracks = stream.getVideoTracks().concat(dest ? dest.stream.getAudioTracks() : []);
       var types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -315,7 +324,7 @@
           var t = (performance.now() - t0) / 1000;
           if (cancelled && cancelled()) { rec.stop(); return; }
           paint(Math.min(t, dur));
-          if (onProgress) onProgress(Math.min(1, t / dur));
+          if (onProgress) onProgress(Math.min(1, t / dur), cv);
           if (t >= dur + .25) { rec.stop(); return; }
           requestAnimationFrame(frame);
         })();

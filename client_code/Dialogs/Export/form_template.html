@@ -7,6 +7,14 @@
       <anvil-component type="RepeatingPanel" name="shapes_panel" prop:item_template="ToonyLoony.Items.ShapePick" prop:role='["contents"]'></anvil-component>
     </div>
     <anvil-component type="Label" name="shape_note" prop:role='["fine-print", "ex-note"]'></anvil-component>
+    <div anvil:name="look_part">
+      <h3 class="tl-step">Look</h3>
+      <div class="ui-seg" role="group" aria-label="2D or 3D video">
+        <button type="button" anvil:name="look_2d" anvil:on-dom:click="self.look_click" data-look="2d">🎨 2D</button>
+        <button type="button" anvil:name="look_3d" anvil:on-dom:click="self.look_click" data-look="3d">🧊 3D</button>
+      </div>
+      <anvil-component type="Label" name="look_note" prop:role='["fine-print", "ex-note"]'></anvil-component>
+    </div>
   </div>
   <div class="ex-prev" anvil:name="prev_box"><canvas anvil:dom-node="prev" aria-hidden="true"></canvas></div>
   <div class="tl-progress" anvil:name="progress_box"><i anvil:dom-node="bar"></i></div>

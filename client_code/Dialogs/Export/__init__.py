@@ -15,6 +15,10 @@ class Export(ExportTemplate):
         self.movie, self.chars = movie, chars
         self.own = str(tl.TL.formatOf(movie).id)
         self.shape = self.own
+        r3d = tl.TL.r3d
+        self.can3d = bool(r3d) and bool(r3d.supported()) and not r3d.failed()
+        self.look = "3d" if self.can3d and r3d.on() else "2d"
+        self.look_part.visible = self.can3d
         self.job = tl.NULL
         self.result = tl.NULL
         state.heading(self.title_label, 2)
@@ -33,10 +37,17 @@ class Export(ExportTemplate):
         else:
             self.shape_note.text = ("Crops your movie to a %s %s (%d × %d). Actors near the edges may be cut off: "
                                     "change the shape in the studio to check." % (f.name, f.ratio, f.out[0], f.out[1]))
+        for name, el in (("2d", self.look_2d), ("3d", self.look_3d)):
+            el.classes["on"] = name == self.look
+            state.set_attr(el, "aria-pressed", "true" if name == self.look else "false")
+        self.look_note.text = ("In 3D with the light, shadows and feel from the studio's 🧊 3D tab." if self.look == "3d"
+                               else "The flat cartoon, just like you drew it.")
+        if self.look == "3d":
+            tl.TL.r3d.prepare(True)  # load the 3D engine now, so the picture below can show it soon
         cv = self.dom_nodes["prev"]
         ctx = cv.getContext("2d")
         pic = tl.TL.movieCanvas(self.movie, self.chars, min(1.5, float(self.movie.dur or 2) / 2),
-                                int(f.out[0] / 2), int(f.out[1] / 2), self.shape)
+                                int(f.out[0] / 2), int(f.out[1] / 2), self.shape, "3d" if self.look == "3d" else False)
         cv.width, cv.height = pic.width, pic.height
         if ctx:
             ctx.drawImage(pic, 0, 0)
@@ -48,6 +59,16 @@ class Export(ExportTemplate):
         self.shape = key
         self._draw(key)
 
+    def look_click(self, event):
+        self.look = str(event.currentTarget.getAttribute("data-look"))
+        if self.look == "3d":
+            try:
+                tl.TL.r3d.prepare(True)  # a Promise: Python waits for the engine, then the preview shows 3D
+            except Exception as e:
+                state.toast("3D couldn't load: %s" % e, "error")
+                self.look = "2d"
+        self._draw()
+
     @handle("start_button", "click")
     def start_button_click(self, **event_args):
         self.start_button.visible = False
@@ -56,7 +77,7 @@ class Export(ExportTemplate):
         self.dom_nodes["msg"].textContent = "Starting..."
         nodes = tl.js_value({})
         nodes.canvas, nodes.bar, nodes.msg = self.dom_nodes["prev"], self.dom_nodes["bar"], self.dom_nodes["msg"]
-        self.job = tl.TL.exportJob(self.movie, self.chars, nodes, self.shape)
+        self.job = tl.TL.exportJob(self.movie, self.chars, nodes, self.shape, self.look)
         try:
             res = self.job.run()
         except Exception as e:

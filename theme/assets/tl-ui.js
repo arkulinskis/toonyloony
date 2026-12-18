@@ -276,20 +276,20 @@
   /* The export itself, for Dialogs/Export: plays the movie in the chosen shape while recording it, drawing a preview into
      nodes.canvas and the progress into nodes.bar (scaleX) and nodes.msg. job.run() resolves {blob, ext, name, mb} (or null
      when cancelled); job.cancel() stops it. */
-  TL.exportJob = function (movie, chars, nodes, fmt) {
-    var stop = false, f = TL.frameOf(movie, fmt), out = TL.formatOf(movie, fmt).out;
+  TL.exportJob = function (movie, chars, nodes, fmt, look) {  // look: '2d' | '3d' (TL.exportVideo)
+    var stop = false, out = TL.formatOf(movie, fmt).out;
     var pv = nodes.canvas, pctx = pv ? pv.getContext('2d') : null;
     if (pv) { pv.width = Math.round(out[0] / 2); pv.height = Math.round(out[1] / 2); }
     return {
       cancel: function () { stop = true; },
       run: function () {
-        return TL.exportVideo(movie, chars, function (p) {
+        return TL.exportVideo(movie, chars, function (p, frameCv) {
           if (nodes.bar) nodes.bar.style.transform = 'scaleX(' + p + ')';
           if (nodes.msg) nodes.msg.textContent = 'Recording... ' + Math.round(p * 100) + '%';
-          if (pctx) { TL.frameTransform(pctx, f, pv.width, pv.height); TL.renderFrame(pctx, movie, chars, p * movie.dur, { frame: f }); }
-        }, function () { return stop; }, fmt).then(function (res) {
+          if (pctx && frameCv) { pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.drawImage(frameCv, 0, 0, pv.width, pv.height); }  // the recorded frame itself
+        }, function () { return stop; }, fmt, look).then(function (res) {
           if (stop) return null;
-          var name = TL.safeName(movie.name) + (fmt && fmt !== 'wide' ? '-' + fmt : '') + '.' + res.ext;
+          var name = TL.safeName(movie.name) + (fmt && fmt !== 'wide' ? '-' + fmt : '') + (look === '3d' || (look !== '2d' && TL.r3d && TL.r3d.on()) ? '-3d' : '') + '.' + res.ext;
           return { blob: res.blob, ext: res.ext, name: name, mb: Math.round(res.blob.size / 1e5) / 10 };
         });
       }

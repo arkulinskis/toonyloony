@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- A page for looking at the 3D engine without the app (tools/3d/shot.mjs serves the app folder and opens this). -->
+<html><head><meta charset="utf-8"><title>ToonyLoony 3D preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;800&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#20233f;font:14px Nunito,sans-serif;color:#fff}.grid{display:grid;grid-template-columns:repeat(var(--cols,2),1fr);gap:6px;padding:6px}
+.grid figure{margin:0}.grid canvas{width:100%;display:block;border-radius:6px}.grid figcaption{padding:2px 4px;font-weight:800}</style>
+</head><body><div class="grid" id="grid"></div>
+<script>window.TL_BRIDGE = { call: function () { return Promise.reject(new Error('no server here')); } };</script>
+<script src="/theme/assets/app-kit.js"></script><script src="/theme/assets/tl-kit.js"></script><script src="/theme/assets/tl-audio.js"></script>
+<script src="/theme/assets/tl-core.js"></script><script src="/theme/assets/tl-movie.js"></script><script src="/theme/assets/tl-rig.js"></script>
+<script src="/theme/assets/tl-props.js"></script><script src="/theme/assets/tl-scenes.js"></script>
+<script>window.TL3D_FILES = { 'three-tl.js': '/theme/assets/three-tl.js', 'tl-3d.js': '/theme/assets/tl-3d.js' };</script>
+<script src="/theme/assets/tl-3d-boot.js"></script>
+<script>
+  /* A little movie: three premade actors and a prop on a background, standing at different depths. */
+  window.demo = function (bg, look3d, opts) {
+    opts = opts || {};
+    var m = TL.newMovie('Preview', opts.format); m.bg = bg || 'b:park'; if (look3d) m.look3d = look3d;
+    var who = opts.who || ['p_blox', 'p_rex', 'p_ava', 'p_o_ball'];
+    var spots = opts.spots || [[330, 610], [640, 520], [930, 640], [500, 680]];
+    who.forEach(function (id, i) { var a = TL.newActor(TL.charFor({}, id), spots[i][0], spots[i][1]); a.flip = i % 2 === 1; m.actors.push(a); });
+    m.bubbles = opts.bubbles || [];
+    return m;
+  };
+  /* Draw cases side by side: [{title, movie, t, three (bool), w}] */
+  window.sheet = function (cases, cols) {
+    var g = document.getElementById('grid'); g.innerHTML = ''; g.style.setProperty('--cols', cols || 2);
+    cases.forEach(function (c) {
+      var fr = TL.frameOf(c.movie), w = c.w || 960, cv = document.createElement('canvas'); cv.width = w; cv.height = Math.round(w * fr.h / fr.w);
+      var ctx = cv.getContext('2d'); TL.frameTransform(ctx, fr, cv.width, cv.height);
+      TL.renderFrame(ctx, c.movie, {}, c.t == null ? 1.2 : c.t, { frame: fr, flat: !c.three, three: !!c.three });
+      var f = document.createElement('figure'); f.appendChild(cv); var cap = document.createElement('figcaption'); cap.textContent = c.title || ''; f.appendChild(cap); g.appendChild(f);
+    });
+    return TL.r3d.engine ? TL.r3d.engine.stats() : 'no engine';
+  };
+  UI.store.set('tl3d', true);
+  TL.r3d.ready().then(function () { return document.fonts.ready; }).then(function () { window.READY3D = true; }, function (e) { window.READY3D = true; window.ERR3D = String(e); });
+</script></body></html>

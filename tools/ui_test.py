@@ -58,6 +58,7 @@ def copy_app():
 
 def start(restart=False):
     if restart:
+        sh("docker", "stop", "-t", "30", NAME, check=False)  # a clean stop: rm -f kills Postgres and leaves postmaster.pid, so the next start hangs
         sh("docker", "rm", "-f", NAME, check=False)
     if not running():
         sh("docker", "rm", "-f", NAME, check=False)

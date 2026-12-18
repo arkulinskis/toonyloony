@@ -61,6 +61,7 @@ class Shell(ShellTemplate):
             self.menu_email.text = me.get("email") or ""
             self.admin_link.visible = bool(me.get("is_admin"))
         self._show_theme()
+        self._show_three()
 
     # ---- account menu
     @handle("avatar_button", "click")
@@ -94,6 +95,19 @@ class Shell(ShellTemplate):
         t = state.theme()
         for name, el in zip(THEMES, [self.theme_auto, self.theme_light, self.theme_dark]):
             el.classes["on"] = name == t
+
+    def three_click(self, event):
+        """The 3D switch (tl-3d-boot.js): this browser only, off until someone turns it on."""
+        window.TL.r3d.set(event.currentTarget.getAttribute("data-three") == "on")
+        self._show_three()
+
+    def _show_three(self):
+        r3d = window.TL.r3d
+        self.three_block.visible = bool(r3d) and bool(r3d.supported())
+        if self.three_block.visible:
+            on = bool(r3d.wanted())
+            self.three_on.classes["on"] = on
+            self.three_off.classes["on"] = not on
 
     def feedback_click(self, event):
         self.menu.visible = False

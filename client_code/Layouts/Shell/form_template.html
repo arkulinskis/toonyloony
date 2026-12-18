@@ -33,6 +33,12 @@ layout_metadata:
                 <button type="button" data-theme-set="dark" anvil:name="theme_dark" anvil:on-dom:click="self.theme_click">Dark</button>
               </div>
             </div>
+            <div class="ui-menu-block" anvil:name="three_block"><span class="small muted">Cartoons</span>
+              <div class="ui-seg" role="group" aria-label="Show cartoons in 2D or 3D">
+                <button type="button" data-three="off" anvil:name="three_off" anvil:on-dom:click="self.three_click">2D</button>
+                <button type="button" data-three="on" anvil:name="three_on" anvil:on-dom:click="self.three_click">🧊 3D</button>
+              </div>
+            </div>
             <button type="button" anvil:on-dom:click="self.feedback_click"><i class="ic ic-chat"></i>Submit feedback</button>
             <button type="button" data-lk-open="overview"><i class="ic ic-lock"></i>Privacy &amp; Terms</button>
             <button type="button" anvil:on-dom:click="self.sign_out_click"><i class="ic ic-logout"></i>Sign out</button>

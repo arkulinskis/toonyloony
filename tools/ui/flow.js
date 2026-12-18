@@ -48,7 +48,7 @@
 
     // ---------------------------------------------------------------- a guest at home
     await page('#home', () => $('.hm-hero'), 'home');
-    ok(/playing as a guest/.test(document.body.textContent) && $$('.ui-nav .nav-link').filter(shown).length === 4, 'guest home: the guest note and the studio menu');
+    ok(shown($('.tl-safe')) && shown($('.tl-safe-link[href="#auth/signup"]')) && $$('.ui-nav .nav-link').filter(shown).length === 4, 'guest home: the keep-your-toons-safe card (with the sign-up link) and the studio menu');
     const drawErr = [], tcv = document.createElement('canvas'); tcv.width = 400; tcv.height = 300; const tcx = tcv.getContext('2d');
     TL.SCENES.forEach((sc) => { try { tcx.save(); sc.draw(tcx); tcx.restore(); } catch (e) { drawErr.push(sc.id + ': ' + e.message); } });
     Object.keys(TL.PROP_DEFS).forEach((k) => { const d = TL.PROP_DEFS[k]; try { tcx.save(); d.draw(tcx, Object.assign({}, TL.DEFAULT_LOOK, { accent: d.c1, shirt: d.c2 }), 1.3); tcx.restore(); } catch (e) { drawErr.push(k + ': ' + e.message); } });
@@ -173,6 +173,41 @@
     ok(/-reel\.(mp4|webm)/.test(dl.textContent), 'the video comes out as a Reel file: ' + norm(dl));
     await pressIn('button', 'Close');
     await until(() => !modal(), 'export closed');
+
+    // ---------------------------------------------------------------- 3D (off by default; the studio's 3D tab)
+    ok(!TL.r3d.wanted() && !window.TL_THREE, '3D is off by default and nothing of it is loaded');
+    await press('[data-tab="look3d"]');
+    if (!TL.r3d.supported()) {
+      await until(() => /WebGL 2/.test($('[data-panel]').textContent), '3D tab explains there is no WebGL 2');
+      ok(true, '3D tab: this browser has no WebGL 2, so it says so (run with GL=1 to test 3D itself)');
+    } else {
+      ok(!!$('[data-a="3don"]') && /Turn on 3D/.test($('[data-panel]').textContent), '3D tab: an invitation to turn 3D on');
+      await press('[data-a="3don"]');
+      await until(() => TL.r3d.engine && $('[data-3dpick="light:golden"]'), '3D engine loaded and the look controls shown', 40000);
+      await until(() => TL.r3d.engine.stats().frames > 0, 'the stage draws in 3D', 15000);  // the studio redraws once the engine is in
+      ok(UI.store.get('tl3d') === true, 'the switch is remembered in this browser');
+      await press('[data-3dpick="light:golden"]');
+      ok(S.state().movie.look3d && S.state().movie.look3d.light === 'golden', 'picking Golden hour saves it with the movie');
+      const fog = $('[data-3d="fog"]'); type(fog, '0.8');
+      ok(S.state().movie.look3d.fog === 0.8, 'the fog slider saves its value');
+      await press('[data-3dpick="air:snow"]');
+      ok(TL.r3d.look(S.state().movie).air === 'snow' && $('[data-3d="airAmt"]'), 'snow in the air, with its own amount slider');
+      const st3 = TL.r3d.engine.stats();
+      ok(st3.parts > 0 && st3.size[0] > 0, '3D frame: ' + st3.parts + ' parts at ' + st3.size.join('x') + ', ' + st3.ms + ' ms');
+      // the video dialog offers 2D or 3D
+      $('[data-export]').click();
+      await until(() => inModal('[data-look="3d"]').length, 'export dialog with a Look choice', 20000);
+      ok(inModal('[data-look="3d"].on').length === 1, 'Make a video: starts in 3D when 3D is on');
+      await pressIn('[data-look="2d"]');
+      await until(() => /flat cartoon/.test(modal().textContent), '2D note');
+      await pressIn('button', 'Cancel');
+      await until(() => !modal(), 'export closed');
+      // back to 2D for the rest of the journey
+      const sw = $('[data-3don]'); sw.checked = false; sw.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => !TL.r3d.on() && /Turn on 3D/.test($('[data-panel]').textContent), '3D switched off');
+      ok(true, 'the switch turns 3D off again (the movie keeps its 3D look)');
+    }
+    await press('[data-tab="actor"]');
 
     // ---------------------------------------------------------------- guests can't share
     $('[data-share]').click();
