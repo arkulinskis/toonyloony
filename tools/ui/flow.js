@@ -193,7 +193,8 @@
       await press('[data-3dpick="air:snow"]');
       ok(TL.r3d.look(S.state().movie).air === 'snow' && $('[data-3d="airAmt"]'), 'snow in the air, with its own amount slider');
       const st3 = TL.r3d.engine.stats();
-      ok(st3.parts > 0 && st3.size[0] > 0, '3D frame: ' + st3.parts + ' parts at ' + st3.size.join('x') + ', ' + st3.ms + ' ms');
+      const premade = (S.state().movie.bg || 'b:park').indexOf('b:') === 0;
+      ok(st3.parts > 0 && st3.size[0] > 0 && (!premade || st3.pieces > 0), '3D frame: ' + st3.parts + ' parts, ' + st3.pieces + ' scene pieces (' + st3.standing + ' standing) at ' + st3.size.join('x') + ', ' + st3.ms + ' ms');
       // the video dialog offers 2D or 3D
       $('[data-export]').click();
       await until(() => inModal('[data-look="3d"]').length, 'export dialog with a Look choice', 20000);

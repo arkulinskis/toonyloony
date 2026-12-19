@@ -469,7 +469,7 @@ native_deps:
     <script src="_/theme/tl-ui.js?v=4877328f72"></script>
     <script src="_/theme/tl-show.js?v=9e4033eb92"></script>
     <script src="_/theme/tl-screens.js?v=36ee1cc522"></script>
-    <script>window.TL3D_FILES = { 'three-tl.js': '_/theme/three-tl.js?v=d29ee5f6b0', 'tl-3d.js': '_/theme/tl-3d.js?v=30e384fc72' };</script>
+    <script>window.TL3D_FILES = { 'three-tl.js': '_/theme/three-tl.js?v=d29ee5f6b0', 'tl-3d.js': '_/theme/tl-3d.js?v=cbb16c0592' };</script>
     <script src="_/theme/tl-3d-boot.js?v=f50d3c8d9c"></script>
 package_name: ToonyLoony
 runtime_options:

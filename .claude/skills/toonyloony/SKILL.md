@@ -146,6 +146,18 @@ Export sizes = TL.FORMATS[].out. Old movies need nothing (wide).
 - **Camera:** horizon at stage y 0, focal 1200, camera height 600: looks ~27° down at the floor (a lower camera squashed
   floor shadows into lines). Feet at stage y stand at depth `1200*600/y`, scaled so they are exactly their 2D size. The
   background is projected from the camera onto a floor (rows at the matching depth) and a wall (fold at stage y 450).
+- **Premade backgrounds in pieces (2026-12-19, the user: "it should make the background 3d as well"):** `buildSet` in
+  tl-3d.js replays the scene's draw function through `tracer()` (a Proxy over a 2D context that notes each fill/stroke's
+  box, alpha and glow) and `planScene()` groups shapes drawn together into pieces (an op mostly inside the current piece
+  joins it; full-width or huge shapes = the set). Kept flat: alpha < .9 (smoke, beams), glows (shadowBlur), crumbs, and
+  anything in the floor area that is wide-and-low, has no ink outline (tiles, pitch stripes) or touches the bottom edge.
+  Each piece is replayed alone into its own canvas (later opaque shapes erase it with destination-out, so it never shows
+  more than the 2D picture), inflated with a bevel (`inflate(..., {bevel})`: rounded edges, flat middle) and placed at
+  `depthAt(its bottom)` (standing) or just in front of the wall (floating: soft drop shadow offset by the sun). Standing
+  pieces get narrowed caster copies (a wide piece turned to the sun would throw a wall-to-camera wedge) and faint short
+  reflections. Pieces, parts and the shadow catcher are all `transparent` so renderOrder (the 2D order) decides cover:
+  catcher -9, reflections -8.5, pieces -8.., actors 1000+. 3 scenes cached; each builds in 15-140 ms, adds ~2-4 ms a frame.
+  Check all 30: `node tools/3d/shot.mjs out.png @sheet.js` with demo(id) cases; `TL.r3d.engine._debug.sceneSet(id)`.
 - **Shadows:** a part is a relief facing the camera, so each actor gets invisible **caster** copies turned (about its hip
   point) to face the sun; shadows land on a see-through **shadow catcher** (ShadowMaterial) over the background, so the
   shadow slider is exactly their strength. The sun comes from the side (shadows thrown forward leave the frame).

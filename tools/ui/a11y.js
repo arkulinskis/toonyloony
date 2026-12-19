@@ -36,7 +36,14 @@
 
   async function scan(hash, ready) {
     await page(hash, ready);
-    for (const theme of ['light', 'dark']) { window.UI.setTheme(theme); await sleep(900); /* let colour transitions and toasts settle */ await axeRun(hash + ' ' + theme); }
+    for (const theme of ['light', 'dark']) {
+      window.UI.setTheme(theme); await sleep(900); /* let colour transitions and toasts settle */
+      // a toast caught fading in or out is see-through, so axe measures its text against a half-blended colour
+      const toasts = () => Array.from(document.querySelectorAll('[data-notify="container"], .anvil-notification'));
+      const end = Date.now() + 8000;
+      while (Date.now() < end && toasts().some((t) => { const o = +getComputedStyle(t).opacity; return o > 0 && o < 1; })) await sleep(150);
+      await axeRun(hash + ' ' + theme);
+    }
     window.UI.setTheme('auto');
   }
   async function axeRun(hash) {

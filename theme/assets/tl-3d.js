@@ -5,7 +5,9 @@
      picture is "inflated" into a puffy 3D shape (a height field from how far each pixel is from the edge), so all
      18 heads x 25 hats x 37 props x ... work in 3D with their ink outlines, and anything new added in 2D just works;
    - the background is the 2D background, projected from the camera onto a floor and a back wall, so from the camera
-     it looks exactly like the 2D picture but it now catches shadows, reflections, light and fog;
+     it looks exactly like the 2D picture but it now catches shadows, reflections, light and fog; a premade scene is
+     also cut into pieces (trees, houses, clouds, hills...) that are puffed up and stand at their own depth, with
+     their own shadows (see "the premade backgrounds, in pieces"); uploaded pictures and plain colours stay flat;
    - the camera is flat-on and lines up with the 2D stage: an actor whose feet are at stage y stands on the floor at
      the depth where the floor shows at that y, and is scaled so it is exactly as big as in 2D. So paths, hit boxes,
      speech bubbles and the canvas shapes (Wide/Reel/Square/Portrait + camera slider) need nothing new.
@@ -46,7 +48,8 @@
 
   var hemi = new T.HemisphereLight(0xffffff, 0x888888, 1);
   var sun = new T.DirectionalLight(0xffffff, 2);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+  var SHMAP = renderer.capabilities.maxTextureSize >= 16384 ? 4096 : 2048;   // the shadow box spans the whole set now
+  sun.castShadow = true; sun.shadow.mapSize.set(SHMAP, SHMAP); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
   var fill = new T.DirectionalLight(0xffffff, 1);   // front light without shadows, so backlit faces aren't dark
   fill.position.set(.25, .35, 1); scene.add(fill);
   var rim = new T.DirectionalLight(0xffffff, 1);   // from behind and above: a bright edge that pops the shapes off the set
@@ -123,17 +126,17 @@
       ' gl_FragColor = s * strength * m;\n #include <tonemapping_fragment>\n #include <colorspace_fragment>\n}',
     depthTest: false, depthWrite: false, transparent: true, premultipliedAlpha: true
   }));
-  reflQuad.frustumCulled = false; reflQuad.renderOrder = 0;
+  reflQuad.frustumCulled = false; reflQuad.renderOrder = -8.5;   // on the floor: over the shadows, under the scene pieces and actors
   scene.add(reflQuad);
   var REFL_VS = 'uniform float uF; varying vec2 vUv; varying float vBelow;\n' +
     'void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vec4 mv = viewMatrix * wp;\n' +
     ' vBelow = max(0.0, -wp.y) * uF / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }';
-  var REFL_FS = 'uniform sampler2D map; uniform float uFade; uniform vec3 uTint; varying vec2 vUv; varying float vBelow;\n' +
+  var REFL_FS = 'uniform sampler2D map; uniform float uFade, uDim; uniform vec3 uTint; varying vec2 vUv; varying float vBelow;\n' +
     'void main(){ vec4 c = texture2D(map, vUv); if (c.a < .5) discard; float f = clamp(1.0 - vBelow / uFade, 0.0, 1.0); f *= f;\n' +
-    ' gl_FragColor = vec4(c.rgb * uTint * f, f); }';
+    ' gl_FragColor = vec4(c.rgb * uTint * f, f) * uDim; }';
   var reflTint = new T.Color(1, 1, 1);
-  function reflMaterial(tex) {
-    return new T.ShaderMaterial({ uniforms: { map: { value: tex }, uF: { value: F }, uFade: { value: 150 }, uTint: { value: reflTint } },
+  function reflMaterial(tex, fade, dim) {   // fade: how far below the floor it fades out; dim: how strong
+    return new T.ShaderMaterial({ uniforms: { map: { value: tex }, uF: { value: F }, uFade: { value: fade || 150 }, uDim: { value: dim == null ? 1 : dim }, uTint: { value: reflTint } },
       vertexShader: REFL_VS, fragmentShader: REFL_FS, depthTest: false, depthWrite: false, blending: 0 /* NoBlending */, side: T.DoubleSide });
   }
 
@@ -185,8 +188,8 @@
   function paintInto(rec, sv, L, st) { var cq = Q; Q = rec.q; paint(rec.cv, sv, L, st, rec.segI, rec.ox, rec.oy); Q = cq; }
   function texOf(cv) { var t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
   /* Height field: each cell's distance from the edge (chamfer), turned into a rounded dome. */
-  function inflate(px, w, h, rec) {
-    var cs = Math.max(2, Math.round(Math.max(w, h) / 90)), nx = Math.ceil(w / cs), ny = Math.ceil(h / cs), n = nx * ny;
+  function inflate(px, w, h, rec, opt) {   // opt (scene pieces): {cells, bevel (stage px), rise}: rounded edges, flat middle
+    var cs = Math.max(2, Math.round(Math.max(w, h) / (opt && opt.cells || 90))), nx = Math.ceil(w / cs), ny = Math.ceil(h / cs), n = nx * ny;
     var inside = new Uint8Array(n), dist = new Float32Array(n), BIG = 1e6, i, x, y;
     for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) {
       var px0 = Math.min(w - 1, Math.round((x + .5) * cs)), py0 = Math.min(h - 1, Math.round((y + .5) * cs));
@@ -221,6 +224,7 @@
     var maxD = 0; for (i = 0; i < n; i++) if (dist[i] > maxD) maxD = dist[i];
     var unit = cs / rec.q;                        // one cell in character units
     var Rr = Math.max(1, maxD), heightU = maxD * unit;
+    if (opt && opt.bevel) { Rr = Math.max(1, Math.min(maxD, opt.bevel / unit)); heightU = Rr * unit * (opt.rise || .8); }
     function hAt(ix, iy) {                        // corner height = mean of the 4 cells around it
       var s = 0;
       for (var dy = -1; dy <= 0; dy++) for (var dx = -1; dx <= 0; dx++) {
@@ -255,7 +259,8 @@
   /* ------------------------------------------------------------------ materials per look style */
   var toonRamp = (function () { var d = new Uint8Array([90, 170, 255]), t = new T.DataTexture(d, 3, 1, T.RedFormat); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t; })();
   function makeMat(style, tex) {
-    var common = { map: tex, alphaTest: .5, depthTest: false, depthWrite: false, side: T.FrontSide, shadowSide: T.DoubleSide };
+    // transparent: drawn in the same pass as the shadow catcher, so renderOrder (the 2D order) decides what covers what
+    var common = { map: tex, alphaTest: .5, transparent: true, depthTest: false, depthWrite: false, side: T.FrontSide, shadowSide: T.DoubleSide };
     if (style === 'cel') return new T.MeshToonMaterial(Object.assign({ gradientMap: toonRamp }, common));
     if (style === 'clay') return new T.MeshStandardMaterial(Object.assign({ roughness: .92, metalness: 0, envMapIntensity: .35 }, common));
     if (style === 'paper') return new T.MeshStandardMaterial(Object.assign({ roughness: 1, metalness: 0, envMapIntensity: .2 }, common));
@@ -325,6 +330,235 @@
       m.renderOrder = 5; m.frustumCulled = false; scene.add(m); blobs[i] = m;
     }
     return blobs[i];
+  }
+
+  /* ------------------------------------------------------------------ the premade backgrounds, in pieces
+     A premade scene is drawn by code, shape by shape (tl-scenes.js). Its drawing is replayed through a tracer that
+     notes where every shape lands; shapes drawn together that belong together (a house and its windows, a trunk and
+     its crown, a cloud) become one piece. Each piece is cut out of the picture, puffed up like the actors' parts
+     (rounded edges, flat middle) and stands at the depth where its bottom meets the floor, or just in front of the
+     back wall if it floats (sun, clouds, planets, mountains far away). Sky, ground and flat things on the ground
+     (paths, roads, ponds, flowers) stay painted on the floor and wall. From the camera every piece is exactly where the
+     2D picture has it, so nothing moves; it just gets light, shadows, fog and reflections. Anything the 2D picture
+     draws on top of a piece is cut out of it, so pieces never show more than the picture does. */
+  var BGQ = 1.5, MAX_PIECES = 48;
+  function colorAlpha(s) {
+    if (s == null) return 1;
+    if (typeof s !== 'string') return s.__minA != null ? s.__minA : 1;
+    var m = /^(?:rgba|hsla)\(([^)]*)\)/i.exec(s);
+    if (m) { var p = m[1].split(/[\s,\/]+/).filter(Boolean); return p.length >= 4 ? parseFloat(p[3]) * (p[3].indexOf('%') > 0 ? .01 : 1) : 1; }
+    if (s === 'transparent') return 0;
+    if (/^#[0-9a-f]{8}$/i.test(s)) return parseInt(s.slice(7), 16) / 255;
+    if (/^#[0-9a-f]{4}$/i.test(s)) return parseInt(s[4] + s[4], 16) / 255;
+    return 1;
+  }
+  /* A stand-in for a 2D context: everything goes to `base`, and every fill/stroke first asks
+     onPaint(index, box (base pixels), alpha, glow, go): go() really paints it. */
+  function tracer(base, onPaint) {
+    var bx = [1e9, 1e9, -1e9, -1e9], n = 0;
+    function add(p) {
+      var m = base.getTransform();
+      for (var i = 0; i < p.length; i += 2) {
+        var X = m.a * p[i] + m.c * p[i + 1] + m.e, Y = m.b * p[i] + m.d * p[i + 1] + m.f;
+        if (X < bx[0]) bx[0] = X; if (Y < bx[1]) bx[1] = Y; if (X > bx[2]) bx[2] = X; if (Y > bx[3]) bx[3] = Y;
+      }
+    }
+    function sq(x, y, r) { return [x - r, y - r, x + r, y - r, x + r, y + r, x - r, y + r]; }
+    function arcPts(x, y, rx, ry, rot, s, e, ccw) {   // points along the arc actually drawn (half a hill is half as tall)
+      var span = ccw ? s - e : e - s; if (span < 0 || span > 2 * Math.PI) span = ((span % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
+      var pts = [], c = Math.cos(rot || 0), sn = Math.sin(rot || 0), N = 24;
+      for (var i = 0; i <= N; i++) { var a = s + (ccw ? -1 : 1) * span * i / N, px = rx * Math.cos(a), py = ry * Math.sin(a); pts.push(x + px * c - py * sn, y + px * sn + py * c); }
+      return pts;
+    }
+    function rectBox(x, y, w, h) { var keep = bx; bx = [1e9, 1e9, -1e9, -1e9]; add([x, y, x + w, y, x + w, y + h, x, y + h]); var b = bx; bx = keep; return b; }
+    function textBox(t, x, y) {
+      var w = base.measureText(t).width, sz = parseFloat((/(\d+(?:\.\d+)?)px/.exec(base.font) || [0, 20])[1]), al = base.textAlign;
+      return rectBox(al === 'center' ? x - w / 2 : (al === 'right' || al === 'end') ? x - w : x, y - sz, w, sz * 1.3);
+    }
+    function paint(kind, b, go) {
+      var m = base.getTransform(), e = kind === 'stroke' ? base.lineWidth / 2 * Math.hypot(m.a, m.b) : 0;
+      var glow = base.shadowBlur > 0 && colorAlpha(base.shadowColor) > 0;
+      if (glow) e += base.shadowBlur * 2;
+      var a = base.globalAlpha * colorAlpha(kind === 'stroke' ? base.strokeStyle : base.fillStyle);
+      onPaint(n++, [b[0] - e, b[1] - e, b[2] + e, b[3] + e], a, glow, go, kind);
+    }
+    function grad(name) {
+      return function () {
+        var g = base[name].apply(base, arguments), addStop = g.addColorStop.bind(g); g.__minA = 1;
+        g.addColorStop = function (o, c) { g.__minA = Math.min(g.__minA, colorAlpha(c)); addStop(o, c); };
+        return g;
+      };
+    }
+    var hooks = {
+      beginPath: function () { bx = [1e9, 1e9, -1e9, -1e9]; base.beginPath(); },
+      moveTo: function (x, y) { add([x, y]); base.moveTo(x, y); },
+      lineTo: function (x, y) { add([x, y]); base.lineTo(x, y); },
+      quadraticCurveTo: function (a, b, x, y) { add([a, b, x, y]); base.quadraticCurveTo(a, b, x, y); },
+      bezierCurveTo: function (a, b, c, d, x, y) { add([a, b, c, d, x, y]); base.bezierCurveTo(a, b, c, d, x, y); },
+      arcTo: function (a, b, c, d, r) { add([a, b, c, d]); base.arcTo(a, b, c, d, r); },
+      arc: function (x, y, r, s, e, ccw) { add(arcPts(x, y, r, r, 0, s, e, ccw)); base.arc(x, y, r, s, e, ccw); },
+      ellipse: function (x, y, rx, ry, rot, s, e, ccw) { add(arcPts(x, y, rx, ry, rot, s, e, ccw)); base.ellipse(x, y, rx, ry, rot, s, e, ccw); },
+      rect: function (x, y, w, h) { add([x, y, x + w, y, x + w, y + h, x, y + h]); base.rect(x, y, w, h); },
+      roundRect: function (x, y, w, h, r) { add([x, y, x + w, y, x + w, y + h, x, y + h]); base.roundRect(x, y, w, h, r); },
+      fill: function () { var a = arguments; paint('fill', bx, function () { base.fill.apply(base, a); }); },
+      stroke: function () { var a = arguments; paint('stroke', bx, function () { base.stroke.apply(base, a); }); },
+      fillRect: function (x, y, w, h) { paint('fill', rectBox(x, y, w, h), function () { base.fillRect(x, y, w, h); }); },
+      strokeRect: function (x, y, w, h) { paint('stroke', rectBox(x, y, w, h), function () { base.strokeRect(x, y, w, h); }); },
+      fillText: function (t, x, y, mw) { paint('fill', textBox(t, x, y), function () { if (mw == null) base.fillText(t, x, y); else base.fillText(t, x, y, mw); }); },
+      strokeText: function (t, x, y, mw) { paint('stroke', textBox(t, x, y), function () { if (mw == null) base.strokeText(t, x, y); else base.strokeText(t, x, y, mw); }); },
+      createLinearGradient: grad('createLinearGradient'),
+      createRadialGradient: grad('createRadialGradient')
+    };
+    return new Proxy(base, {
+      get: function (t, k) { if (Object.prototype.hasOwnProperty.call(hooks, k)) return hooks[k]; var v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+      set: function (t, k, v) { t[k] = v; return true; }
+    });
+  }
+  /* Which shapes make which piece. ops: [{box, alpha, glow}] in drawing order. Returns {gOf (piece per shape, -1 =
+     stays on the set), groups: [{id, box, first}]}. */
+  function planScene(ops) {
+    var gOf = new Int16Array(ops.length).fill(-1), groups = [], cur = null;
+    function inside(a, b) {  // how much of a lies inside b
+      var w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+      return w > 0 && h > 0 ? w * h / Math.max(1, (a[2] - a[0]) * (a[3] - a[1])) : 0;
+    }
+    ops.forEach(function (o, i) {
+      var b = o.box, w = b[2] - b[0], h = b[3] - b[1];
+      if (!(w > 0 && h > 0) || o.glow) return;
+      if (w >= W * .88 || w * h > W * H * .4) { cur = null; return; }      // sky, ground, walls, bands across: the set itself
+      var small = Math.max(w, h) < 30 || w * h < 1100;
+      var join = cur && (inside(b, cur.box) >= .6 || (!small && inside(cur.box, b) >= .8 && w * h < cur.area * 6));
+      if (!join) {
+        if (small) return;                                                  // crumbs on their own (stars, flowers) stay painted
+        cur = { box: b.slice(), area: w * h, first: i, aMax: 0, ink: false, ops: [] }; groups.push(cur);
+      } else {
+        cur.box = [Math.min(cur.box[0], b[0]), Math.min(cur.box[1], b[1]), Math.max(cur.box[2], b[2]), Math.max(cur.box[3], b[3])];
+        cur.area = (cur.box[2] - cur.box[0]) * (cur.box[3] - cur.box[1]);
+      }
+      cur.ops.push(i); cur.aMax = Math.max(cur.aMax, o.alpha); cur.ink = cur.ink || o.stroke;
+    });
+    var keep = groups.filter(function (g) {
+      var b = g.box, w = b[2] - b[0], h = b[3] - b[1];
+      if (g.aMax < .9 || Math.max(w, h) < 36) return false;                 // glows, smoke, see-through shapes, crumbs
+      if (b[1] >= FOLD - 12 && (h < w * .5 || !g.ink || b[3] >= H - 4)) return false;   // painted on the floor: paths, ponds, rugs,
+      // craters, tiles and pitch stripes (no ink outline), or cut by the bottom of the picture
+      return true;
+    }).sort(function (a, b) { return b.area - a.area; }).slice(0, MAX_PIECES).sort(function (a, b) { return a.first - b.first; });
+    keep.forEach(function (g, id) { g.id = id; g.ops.forEach(function (i) { gOf[i] = id; }); });
+    return { gOf: gOf, groups: keep };
+  }
+  function quadGeo(x0, y0, x1, y1) {  // a flat rectangle in stage units (y down), uv over it
+    var g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute([x0, y0, 0, x1, y0, 0, x0, y1, 0, x1, y1, 0], 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
+    g.setIndex([0, 1, 2, 1, 3, 2]);
+    return g;
+  }
+  function pieceMat(style, tex) {
+    var c = { map: tex, emissiveMap: tex, emissive: 0xffffff, alphaTest: .5, transparent: true, depthTest: false, depthWrite: false };
+    if (style === 'cel') return new T.MeshToonMaterial(Object.assign({ gradientMap: toonRamp }, c));
+    var rough = { toy: .62, candy: .4, clay: .9, paper: 1 }[style] || .7;
+    return new T.MeshStandardMaterial(Object.assign({ roughness: rough, metalness: 0, envMapIntensity: style === 'candy' ? .5 : .25 }, c));
+  }
+  function buildSet(sc) {
+    var t0 = performance.now(), ops = [], tc = document.createElement('canvas'); tc.width = tc.height = 4;
+    sc.draw(tracer(tc.getContext('2d'), function (i, b, a, glow, go, kind) {
+      ops.push({ box: [Math.max(0, b[0]), Math.max(0, b[1]), Math.min(W, b[2]), Math.min(H, b[3])], alpha: a, glow: glow, stroke: kind === 'stroke' });
+    }));
+    var plan = planScene(ops), gOf = plan.gOf;
+    var flat = document.createElement('canvas'); flat.width = W; flat.height = H;
+    sc.draw(tracer(flat.getContext('2d'), function (i, b, a, glow, go) { if (gOf[i] < 0) go(); }));
+    var set = { tex: texOf(flat), pieces: [], root: new T.Group(), floorG: new T.Group(), wallG: new T.Group(), castG: new T.Group(),
+      box: null, nFloor: 0, ms: 0 };
+    set.root.add(set.floorG, set.wallG, set.castG);
+    var bb = { x0: 1e9, x1: -1e9, y1: 0, z0: 1e9, z1: -1e9 };
+    plan.groups.forEach(function (gr) {
+      var b = gr.box, pad = 6;
+      var x0 = Math.max(0, Math.floor(b[0]) - pad), y0 = Math.max(0, Math.floor(b[1]) - pad), x1 = Math.min(W, Math.ceil(b[2]) + pad), y1 = Math.min(H, Math.ceil(b[3]) + pad);
+      var q = Math.min(BGQ, 2048 / Math.max(x1 - x0, y1 - y0)), cw = Math.ceil((x1 - x0) * q), chh = Math.ceil((y1 - y0) * q);
+      if (cw < 8 || chh < 8) return;
+      var cv = document.createElement('canvas'); cv.width = cw; cv.height = chh;
+      var c = cv.getContext('2d', { willReadFrequently: true });
+      c.setTransform(q, 0, 0, q, -x0 * q, -y0 * q);
+      sc.draw(tracer(c, function (i, bx, a, glow, go) {
+        if (gOf[i] === gr.id) go();
+        else if (i > gr.first && a >= .9 && !glow) { c.globalCompositeOperation = 'destination-out'; go(); c.globalCompositeOperation = 'source-over'; }
+      }));
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      var px = c.getImageData(0, 0, cw, chh).data, xa = cw, xb = -1, ya = chh, yb = -1, x, y;
+      for (y = 0; y < chh; y += 2) for (x = 0; x < cw; x += 2) if (px[(y * cw + x) * 4 + 3] > 127) { if (x < xa) xa = x; if (x > xb) xb = x; if (y < ya) ya = y; if (y > yb) yb = y; }
+      if (xb < 0 || (xb - xa) / q < 24 || (yb - ya) / q < 24) return;        // cut away to (almost) nothing
+      var sxa = x0 + xa / q, sxb = x0 + xb / q, sya = y0 + ya / q, syb = y0 + yb / q;
+      var floor = syb > FOLD - 20, D = floor ? depthAt(Math.min(H, Math.max(FOLD + 2, syb))) : DB * .985, k = D / F;
+      var rec = { q: q, ox: -x0 * q, oy: -y0 * q };
+      var p = { geo: inflate(px, cw, chh, rec, { cells: 110, bevel: 26, rise: .9 }), tex: texOf(cv), floor: floor, D: D, k: k,
+        gx: ((sxa + sxb) / 2 - CX) * k, mats: {}, refl: null, main: null };
+      // the shadow copy of something wide is narrowed first: turned to face the sun, a whole mountain range would
+      // reach from the back wall to the camera; narrowed, it throws a shadow as deep as a big tree's
+      var cxs = (sxa + sxb) / 2, thin = Math.min(1, 160 / Math.max(1, sxb - sxa));
+      p.SQ = new T.Matrix4().makeTranslation(cxs, 0, 0).multiply(new T.Matrix4().makeScale(thin, 1, 1)).multiply(new T.Matrix4().makeTranslation(-cxs, 0, 0));
+      p.M = new T.Matrix4().makeTranslation(-CX * k, CAMH + HY * k, -D).multiply(new T.Matrix4().makeScale(k, -k, k));
+      p.mesh = new T.Mesh(p.geo); p.mesh.matrixAutoUpdate = false; p.mesh.frustumCulled = false;
+      p.mesh.renderOrder = -8 + set.pieces.length * .01;
+      if (floor) {
+        set.floorG.add(p.mesh); set.nFloor++;
+        p.refl = reflMaterial(p.tex, 55, .5);   // scenery: a short, faint mirror image, the actors stay the stars
+        p.caster = new T.Mesh(p.geo, casterMat(p.tex)); p.caster.matrixAutoUpdate = false; p.caster.frustumCulled = false;
+        p.caster.castShadow = true; p.caster.renderOrder = -20; set.castG.add(p.caster);
+        bb.x0 = Math.min(bb.x0, (sxa - CX) * k); bb.x1 = Math.max(bb.x1, (sxb - CX) * k);
+        bb.z0 = Math.min(bb.z0, -D - 60); bb.z1 = Math.max(bb.z1, -D + 60); bb.y1 = Math.max(bb.y1, (syb - sya) * k);
+      } else {
+        // floating on the wall: a soft drop shadow just behind it, cast by the sun's direction
+        var s = .25, pd = 12, dc = document.createElement('canvas'); dc.width = Math.ceil(cw * s) + pd * 2; dc.height = Math.ceil(chh * s) + pd * 2;
+        var d2 = dc.getContext('2d'); d2.filter = 'blur(3px)'; d2.drawImage(cv, pd, pd, cw * s, chh * s); d2.filter = 'none';
+        d2.globalCompositeOperation = 'source-in'; d2.fillStyle = '#fff'; d2.fillRect(0, 0, dc.width, dc.height);
+        var e = pd / (s * q);
+        var dtex = new T.CanvasTexture(dc);
+        p.drop = new T.Mesh(quadGeo(x0 - e, y0 - e, x0 + dc.width / (s * q) - e, y0 + dc.height / (s * q) - e),
+          new T.MeshBasicMaterial({ map: dtex, transparent: true, depthTest: false, depthWrite: false, opacity: .3 }));
+        p.drop.matrixAutoUpdate = false; p.drop.frustumCulled = false; p.drop.renderOrder = p.mesh.renderOrder - .005;
+        set.wallG.add(p.drop, p.mesh);
+      }
+      set.pieces.push(p);
+    });
+    if (set.nFloor) set.box = bb;
+    set.ms = Math.round(performance.now() - t0);
+    return set;
+  }
+  var sets = {}, setOrder = [], activeSet = null;
+  function sceneSet(ref) {
+    if (sets[ref] !== undefined) return sets[ref];
+    var sc = TL.SCENES.filter(function (s) { return s.id === ref; })[0], set = null;
+    if (sc) { try { set = buildSet(sc); } catch (e) { console.error('3D background pieces', e); set = null; } }   // null: the flat picture
+    sets[ref] = set; setOrder.push(ref);
+    if (setOrder.length > 3) { var old = setOrder.shift(); if (sets[old] && sets[old] !== activeSet) disposeSet(sets[old]); delete sets[old]; }
+    return set;
+  }
+  function disposeSet(s) {
+    s.tex.dispose();
+    s.pieces.forEach(function (p) {
+      p.geo.dispose(); p.tex.dispose(); Object.keys(p.mats).forEach(function (k) { p.mats[k].dispose(); });
+      if (p.refl) p.refl.dispose(); if (p.caster) p.caster.material.dispose();
+      if (p.drop) { p.drop.geometry.dispose(); p.drop.material.map.dispose(); p.drop.material.dispose(); }
+    });
+  }
+  var pieceLit = { c: 1, e: .2 }, PM = new T.Matrix4(), PS = new T.Matrix4(), PR = new T.Matrix4(), PT = new T.Matrix4();
+  function updateSet(set, lk, sunYaw) {
+    var on = lk.shadow > .01, ox = Math.max(-36, Math.min(36, -sunDir.x / Math.max(.3, sunDir.y) * 10)), oy = 6 + 8 * (1 - sunDir.y);
+    set.pieces.forEach(function (p) {
+      var mat = p.mats[lk.style] || (p.mats[lk.style] = pieceMat(lk.style, p.tex));
+      mat.color.setScalar(pieceLit.c); mat.emissiveIntensity = pieceLit.e;
+      p.main = mat; p.mesh.material = mat;
+      p.mesh.matrix.multiplyMatrices(p.M, PS.makeScale(1, 1, lk.puff));
+      if (p.caster) {   // turned about its foot to face the sun, like the actors' shadow copies
+        PM.makeTranslation(p.gx, 0, -p.D).multiply(PR.makeRotationY(sunYaw)).multiply(PT.makeTranslation(-p.gx, 0, p.D));
+        p.caster.matrix.multiplyMatrices(PM, p.mesh.matrix).multiply(p.SQ); p.caster.visible = on;
+      }
+      if (p.drop) {
+        p.drop.matrix.multiplyMatrices(p.M, PT.makeTranslation(ox, oy, 0));
+        p.drop.material.opacity = lk.shadow * .42; p.drop.material.color.copy(catcherMat.color); p.drop.visible = on;
+      }
+    });
   }
 
   /* ------------------------------------------------------------------ air: dust, snow, rain, fireflies, bubbles, leaves, confetti */
@@ -434,6 +668,11 @@
     // (shadows, light colour and the sun's direction still show on it)
     var lit = (sun.intensity * Math.max(0, BG_N.dot(sunDir)) + fill.intensity * Math.max(0, BG_N.dot(FILL_N)) + hemi.intensity * (BG_N.y * .5 + .5)) / PI;
     bgMat.emissiveIntensity = P.E * P.B; bgMat.color.setScalar(Math.max(0, P.B - P.E * P.B) / Math.max(.2, lit));
+    // scene pieces the same way, for a face looking at the camera (their rounded edges then catch more or less light)
+    var litF = (sun.intensity * Math.max(0, sunDir.z) + fill.intensity * FILL_N.z + hemi.intensity * .5) / PI;
+    // (more of their own colour than the flat set: a puffed shape turns most of its surface away from the light)
+    var Ep = Math.max(.45, P.E);
+    pieceLit.e = Ep * P.B; pieceLit.c = Math.max(0, P.B - Ep * P.B) / Math.max(.2, litF) * 1.15;
     reflTint.copy(tint(P.sky, lk.warm * .3)).lerp(new T.Color(1, 1, 1), .6);
     party.forEach(function (p, i) {
       if (lk.light !== 'party') { p.intensity = 0; return; }
@@ -458,7 +697,10 @@
     setCamera(fr);
     applyLook(lk, t);
 
-    var tex = bgTexture(movie.bg, fr);
+    // a premade scene comes in pieces (see "the premade backgrounds, in pieces"); colours and pictures stay flat
+    var ref = movie.bg || 'b:park', set = ref.indexOf('b:') === 0 ? sceneSet(ref) : null;
+    if (set !== activeSet) { if (activeSet) scene.remove(activeSet.root); if (set) scene.add(set.root); activeSet = set; }
+    var tex = set ? set.tex : bgTexture(movie.bg, fr);
     if (bgMat.map !== tex) { bgMat.map = tex; bgMat.emissiveMap = tex; bgMat.needsUpdate = true; }
 
     // actors, back to front (the 2D order)
@@ -513,11 +755,15 @@
     for (var ci = nc; ci < casters.length; ci++) casters[ci].visible = false;
     for (var j = nb; j < blobs.length; j++) blobs[j].visible = false;
     stats.parts = used;
+    if (set) {
+      updateSet(set, lk, sunYaw);
+      if (set.box) { box.x0 = Math.min(box.x0, set.box.x0); box.x1 = Math.max(box.x1, set.box.x1); box.z0 = Math.min(box.z0, set.box.z0); box.z1 = Math.max(box.z1, set.box.z1); box.y1 = Math.max(box.y1, set.box.y1); }
+    }
 
-    // the sun's shadow box hugs the actors and the shadows they throw
-    if (list.length) {
+    // the sun's shadow box hugs the actors, the scene pieces and the shadows they throw
+    if (list.length || (set && set.box)) {
       var cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2, ext = Math.max(box.x1 - box.x0, box.z1 - box.z0) / 2;
-      var throwLen = box.y1 / Math.max(.15, sunDir.y) * Math.hypot(sunDir.x, sunDir.z);
+      var throwLen = Math.min(2500, box.y1 / Math.max(.15, sunDir.y) * Math.hypot(sunDir.x, sunDir.z));
       var r = ext + throwLen * .6 + 200;
       sun.target.position.set(cx - sunDir.x * throwLen * .4, 0, cz - sunDir.z * throwLen * .4);
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 8000);
@@ -528,7 +774,7 @@
     updateAir(lk.air, lk.airAmt, t);
 
     // reflections: the actors mirrored under the floor, drawn to a texture, then blended onto the floor
-    var refl = lk.reflect > .01 && used > 0;
+    var refl = lk.reflect > .01 && (used > 0 || (set && set.nFloor > 0));
     reflQuad.visible = false;
     if (refl) {
       var rw = Math.max(8, pw >> 1), rh = Math.max(8, ph >> 1);
@@ -536,11 +782,19 @@
       bgMesh.visible = catcher.visible = false; setVisible(blobs, false); setAir(false); var castOn = casters.filter(function (c) { return c.visible; }); setVisible(castOn, false);
       charsRoot.scale.y = -1; charsRoot.updateMatrixWorld(true);
       pool.forEach(function (m) { if (m.visible) m.material = m.userData.refl; });
+      if (set) {   // what stands on the floor is mirrored too; what floats on the wall is not
+        set.wallG.visible = set.castG.visible = false; set.floorG.scale.y = -1; set.floorG.updateMatrixWorld(true);
+        set.pieces.forEach(function (p) { if (p.floor) p.mesh.material = p.refl; });
+      }
       renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(null); renderer.setClearColor(scene.fog.color, 1);
       pool.forEach(function (m) { if (m.visible) m.material = m.userData.main; });
       charsRoot.scale.y = 1; charsRoot.updateMatrixWorld(true);
+      if (set) {
+        set.wallG.visible = set.castG.visible = true; set.floorG.scale.y = 1; set.floorG.updateMatrixWorld(true);
+        set.pieces.forEach(function (p) { p.mesh.material = p.main; });
+      }
       bgMesh.visible = catcher.visible = true; setVisible(blobs, true, nb); setAir(true); setVisible(castOn, true);
       var u = reflQuad.material.uniforms;
       u.strength.value = lk.reflect * .75; u.blur.value = .6 + lk.soft * 1.6; u.texel.value.set(1 / rw, 1 / rh, 0);
@@ -562,8 +816,11 @@
 
   R.engine = {
     draw: draw,
-    stats: function () { return { frames: stats.frames, ms: Math.round(stats.ms * 10) / 10, parts: stats.parts, cached: parts.size, size: [canvas.width, canvas.height] }; },
+    stats: function () {
+      return { frames: stats.frames, ms: Math.round(stats.ms * 10) / 10, parts: stats.parts, cached: parts.size, size: [canvas.width, canvas.height],
+        pieces: activeSet ? activeSet.pieces.length : 0, standing: activeSet ? activeSet.nFloor : 0, setMs: activeSet ? activeSet.ms : 0 };
+    },
     renderer: renderer,
-    _debug: { sun: sun, sunDir: sunDir, scene: scene, camera: camera, bgMesh: bgMesh }   // for tools/3d only
+    _debug: { sun: sun, sunDir: sunDir, scene: scene, camera: camera, bgMesh: bgMesh, sceneSet: sceneSet }   // for tools/3d only
   };
 })();
