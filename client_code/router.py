@@ -15,7 +15,7 @@ from anvil.js import window
 from . import state
 
 PAGES = {
-    "landing": (None, "Welcome"),
+    "landing": (None, "Build and animate your own cartoon movies"),
     "auth": ("guest", "Sign in"),
     "home": (None, "My toons"),
     "cast": (None, "Cast"),
