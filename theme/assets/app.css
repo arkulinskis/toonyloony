@@ -1269,3 +1269,7 @@ anvil-dropzone { display: contents; }
 .st-strip { scrollbar-width: none; } .st-strip::-webkit-scrollbar { display: none; }
 .wt-how { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 14px 0 4px; font-weight: 800; }
 .st-camq { margin: 10px 0 6px; }
+
+/* ===== profile: open sections ===== */
+.pf-grid { gap: 8px clamp(28px, 6vw, 72px); }
+.pf-grid > .ui-card, .ui-card.pf-more { background: none; border: 0; border-top: 2px solid var(--c-line); border-radius: 0; box-shadow: none; padding: 22px 0; }

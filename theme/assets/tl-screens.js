@@ -599,6 +599,17 @@
       var m = UI.modal('<h2>Add a scene</h2><div class="st-adds">' + opts.map(function (o) { return '<button type="button" data-k="' + o[0] + '"><i aria-hidden="true">' + o[1] + '</i><b>' + o[2] + '</b><span>' + o[3] + '</span></button>'; }).join('') + '</div>');
       m.el.addEventListener('click', function (e) { var k = e.target.closest('[data-k]'); if (k) { m.close(); addScene(k.getAttribute('data-k')); } });
     }
+    /* Actors of this scene that were in the scene before and haven't been filmed here yet, but stand somewhere else than
+       where they ended: [[actor, {x, y, f}]]. The Story tab offers to put them there. */
+    function strays() {
+      var i = cur - 1; while (i >= 0 && scenes[i].title && !scenes[i].actors.some(function (a) { return (a.takes || []).length; })) i--;
+      if (i < 0) return [];
+      return movie.actors.map(function (a) {
+        var was = (a.takes || []).length ? null : scenes[i].actors.filter(function (o) { return o.id === a.id; })[0];
+        var st = was && TL.actorAt(was, scenes[i].dur);
+        return st && Math.abs(st.x - a.x) + Math.abs(st.y - a.y) > 12 ? [a, st] : null;
+      }).filter(Boolean);
+    }
     function moveScene(d) {
       var to = cur + d; if (to < 0 || to >= scenes.length) return;
       change(function () { scenes.splice(to, 0, scenes.splice(cur, 1)[0]); cur = to; });
@@ -626,6 +637,7 @@
       if (b) html += '<p class="st-ask">' + b.ask + '</p>';
       html += '<div class="ui-row st-scbtns"><button class="ui-btn sm" data-a="sceneleft"' + (cur ? '' : ' disabled') + ' aria-label="Move this scene earlier">⬅ Earlier</button><button class="ui-btn sm" data-a="sceneright"' + (cur < scenes.length - 1 ? '' : ' disabled') + ' aria-label="Move this scene later">Later ➡</button>' +
         '<button class="ui-btn sm" data-a="scenecopy"' + (scenes.length < TL.MAX_SCENES ? '' : ' disabled') + '>' + UI.icon('copy') + 'Copy</button>' + (scenes.length > 1 ? '<button class="ui-btn sm ghost danger" data-a="scenedel">' + UI.icon('trash') + 'Remove</button>' : '') + '</div>';
+      if (strays().length) html += '<button class="ui-btn sm" data-carry style="margin-top:10px">📍 Start where the last scene ended</button>';
       if (cur) html += '<div class="tl-step">How does it begin?</div>' + chipsFor(TL.CUTS.map(function (c) { return [c[0], c[1] + ' ' + c[2]]; }), movie.cut || 'cut', 'data-cut');
       html += '<div class="tl-step">The camera</div>' + chipsFor(TL.CAMS.map(function (c) { return [c[0], c[1] + ' ' + c[2]]; }), movie.cam || '', 'data-cam');
       if (movie.cam && movie.cam !== 'shake' && movie.actors.length > 1) html += '<p class="small muted st-camq">Who does it look at?</p>' + chipsFor(movie.actors.map(function (a) { return [a.id, esc(a.name || 'Actor')]; }), movie.camOn || '', 'data-camon');
@@ -1027,6 +1039,7 @@
       if (reel) { stopAll(); if (!b.hasAttribute('data-scene')) goScene(cur, t); }
       if (b.hasAttribute('data-scene')) { goScene(+g('data-scene')); return; }
       if (b.hasAttribute('data-newscene')) { newScene(b); return; }
+      if (b.hasAttribute('data-carry')) { change(function () { strays().forEach(function (p) { p[0].x = Math.round(p[1].x); p[0].y = Math.round(p[1].y); p[0].flip = p[1].f < 0; }); }); t = 0; needs = true; UI.toast('📍 Everyone stands where they ended.', 'ok'); return; }
       if (b.hasAttribute('data-cam') || b.hasAttribute('data-camon')) {
         change(function () {
           if (b.hasAttribute('data-camon')) movie.camOn = g('data-camon');
