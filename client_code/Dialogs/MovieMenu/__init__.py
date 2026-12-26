@@ -5,7 +5,7 @@ from ... import state
 
 
 class MovieMenu(MovieMenuTemplate):
-    """What you can do with one of your movies. Closes with "open", "rename", "copy", "file"
+    """What you can do with one of your movies. Closes with "open", "rename", "copy", "poster", "file"
     (a .toony backup of this movie), "share", "delete" or None."""
 
     def __init__(self, name="", **properties):
@@ -27,6 +27,10 @@ class MovieMenu(MovieMenuTemplate):
     @handle("copy_button", "click")
     def copy_button_click(self, **event_args):
         self._pick("copy")
+
+    @handle("poster_button", "click")
+    def poster_button_click(self, **event_args):
+        self._pick("poster")
 
     @handle("file_button", "click")
     def file_button_click(self, **event_args):

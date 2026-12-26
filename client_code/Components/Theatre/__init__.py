@@ -64,6 +64,9 @@ class Theatre(TheatreTemplate):
 
     @handle("", "hide")
     def form_hide(self, **event_args):
+        self.stop()
+
+    def stop(self):
         if self.ctl is not None:
             self.ctl.dispose()
             self.ctl = tl.NULL

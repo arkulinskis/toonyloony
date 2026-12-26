@@ -21,10 +21,12 @@ editor engines are JavaScript).
 - **Stories in scenes** (studio, `tl-reel.js`): up to 12 scenes in one movie on a storyboard strip, title and end cards (cast named by
   themselves), five cuts (straight, circle, curtain, fade, stripes), a question for each part of the story, whole-movie music and
   playback. New movie asks "How long is your story?" (one scene, 3, 5); the Idea machine films in 3 scenes or 1.
+- **Camera moves** (Story tab): closer and closer, further away, follow an actor, shake. Shown while playing and in videos; old movies
+  have none and look the same. **Posters** (movie menu): a 1200 x 1600 PNG with the title and the cast.
 - **Toony talk** (speech bubbles): a typed line spoken in a made-up cartoon voice (kid, squeaky, deep, robot, alien), with lip-sync,
   also in the saved video. Made in the browser: no microphone, no speech service, the text goes nowhere.
 - **Toy theatre** (`Components/Theatre`, `tl-theatre.js`): a 3D stage of blocks that plays a movie with paper puppets. Landing: our
-  example "The Last Slice" ("Take it apart" copies it into your studio). Home: your newest movie.
+  example "The Last Slice" ("Take it apart" copies it into your studio). Watch pages: "In the toy theatre". Home: your newest movie.
 - **This week's challenge** (Home): a title, a place, a prop and goals that tick themselves; worked out from the date, nothing counted.
 - **For grown-ups and teachers** (`#grownups`, linked from the footer and account pages only): class **story starters** (a
   half-built stage behind a link `#starter/<key>`; `server_code/Starters.py` keeps premade actors, places and fixed goals only, no

@@ -1267,3 +1267,5 @@ anvil-dropzone { display: contents; }
 .sr-wrap .tt { max-width: 900px; }
 .sr-go { display: flex; gap: 20px 48px; flex-wrap: wrap; align-items: end; margin-top: 22px; max-width: 900px; justify-content: space-between; } .sr-go h2 { margin: 0 0 8px; font-size: 1.4rem; }
 .st-strip { scrollbar-width: none; } .st-strip::-webkit-scrollbar { display: none; }
+.wt-how { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 14px 0 4px; font-weight: 800; }
+.st-camq { margin: 10px 0 6px; }

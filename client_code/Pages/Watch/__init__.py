@@ -15,6 +15,7 @@ class Watch(WatchTemplate):
         super().__init__(**properties)
         self.key = args[0] if args else ""
         self.data = {}
+        self.theatre_part.visible = False
         d = anvil.server.call("watch_get", self.key)
         ok = isinstance(d, dict) and d.get("ok") is not False and bool(d.get("movie"))
         self.found_part.visible = ok
@@ -53,7 +54,25 @@ class Watch(WatchTemplate):
     @handle("", "show")
     def form_show(self, **event_args):
         if self.data:
-            self.player.load(tl.js_value(self.data["movie"]), tl.js_value(self.data.get("chars") or {}))
+            self._how("film")
+
+    def _how(self, how):
+        """The film (the player) or the 3D toy theatre with the same movie."""
+        film = how == "film"
+        for name, el in (("film", self.how_film), ("theatre", self.how_theatre)):
+            el.classes["on"] = name == how
+            state.set_attr(el, "aria-pressed", "true" if name == how else "false")
+        movie, chars = tl.js_value(self.data["movie"]), tl.js_value(self.data.get("chars") or {})
+        self.player.visible, self.theatre_part.visible = film, not film
+        if film:
+            self.theatre.stop()
+            self.player.load(movie, chars)
+        else:
+            self.player.stop()
+            self.theatre.load(movie, chars, "The toy theatre shows: %s" % (self.data["movie"].get("name") or "a cartoon"))
+
+    def how_click(self, event):
+        self._how(str(event.currentTarget.getAttribute("data-how")))
 
     @handle("copy_button", "click")
     def copy_button_click(self, **event_args):

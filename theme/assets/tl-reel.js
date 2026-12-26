@@ -18,7 +18,7 @@
 (function () {
   'use strict';
   var TL = window.TL = window.TL || {}, W = 1280, H = 720, INK = '#1a1d3a';
-  var KEYS = ['dur', 'bg', 'depth', 'fx', 'actors', 'clips', 'bubbles', 'look3d', 'cut', 'title', 'beat'];
+  var KEYS = ['dur', 'bg', 'depth', 'fx', 'actors', 'clips', 'bubbles', 'look3d', 'cut', 'title', 'beat', 'cam', 'camOn'];
   TL.MAX_SCENES = 12;
 
   TL.CUTS = [['cut', '✂️', 'Straight cut'], ['iris', '⭕', 'Circle'], ['curtain', '🎭', 'Curtain'], ['fade', '🌑', 'Fade'], ['wipe', '🌈', 'Stripes']];
@@ -220,7 +220,7 @@
         ctx.save();
         if (boxed) { ctx.fillStyle = '#0d0f24'; ctx.fillRect(0, 0, cw, ch); ctx.beginPath(); ctx.rect((cw - dw) / 2, (ch - dh) / 2, dw, dh); ctx.clip(); ctx.setTransform(k, 0, 0, k, (cw - dw) / 2 - fr.x * k, (ch - dh) / 2); }
         else TL.frameTransform(ctx, fr, cw, ch);
-        TL.renderFrame(ctx, m, ch2, p.t, { frame: fr, flat: o.flat, three: o.three });
+        TL.renderFrame(ctx, m, ch2, p.t, { frame: fr, flat: o.flat, three: o.three, cam: true });
         if (many) {
           var next = scenes[p.i + 1], d = Math.min(CUT, p.s.dur / 3);
           if (p.i > 0 && p.t < d) TL.drawCut(ctx, fr, m.cut, 1 - p.t / d, false);
@@ -320,7 +320,7 @@
     var s2 = { dur: 7, bg: 'b:park', beat: 'problem', cut: 'wipe', actors: [b2, p2, z2, u2], clips: [snd('magic', 2.6)], bubbles: [say(b2, 1.6, 3.3, 'What is that?!', 'kid', 'shout'), say(b2, 5.3, 6.9, 'Hey! My pizza!', 'kid')] };
     var b3 = act('p_blox', 360, 560, 'Blox'), p3 = act('p_biscuit', 200, 590, 'Biscuit'), al = act(TL.PRESETS.p_zorp ? 'p_zorp' : 'p_blox', 1000, 560, 'Zorp', true), z3 = prop('p_o_pizza', 700);
     hop(al, 'walk', [[.8, 1100, 560], [2.6, 880, 560]]); hop(b3, 'dance', [[4.6, 360, 560], [7.6, 380, 560]]); hop(p3, 'wag', [[4.6, 200, 590], [7.6, 210, 590]]);
-    var s3 = { dur: 8, bg: 'b:space', beat: 'end', cut: 'curtain', actors: [z3, b3, p3, al], clips: [snd('tada', 4.6)], bubbles: [say(al, 2.6, 4.5, 'We can share it!', 'alien'), say(b3, 4.8, 6.6, 'Best pizza party ever!', 'kid')] };
+    var s3 = { dur: 8, bg: 'b:space', beat: 'end', cut: 'curtain', cam: 'in', camOn: al.id, actors: [z3, b3, p3, al], clips: [snd('tada', 4.6)], bubbles: [say(al, 2.6, 4.5, 'We can share it!', 'alien'), say(b3, 4.8, 6.6, 'Best pizza party ever!', 'kid')] };
     var s4 = { dur: 4, bg: 'c:#1a1d3a', cut: 'fade', actors: [], clips: [], bubbles: [], title: { text: 'The End', by: '', style: 'end' } };
     [s1, s2, s3].forEach(function (s) { s.clips = s.clips.filter(function (c) { return TL.builtinAudio(c.asset); }); });
     return Object.assign({ id: 'm_example00', name: 'The Last Slice', v: 1, depth: true }, s0, { more: [s1, s2, s3, s4], song: { asset: TL.MUSIC[0].id, vol: .22 } });

@@ -197,6 +197,10 @@ class Home(HomeTemplate):
                 r.movie.name = name
                 tl.attempt(lambda: tl.TL.store.saveMovie(r.movie))
                 self.load()
+        elif what == "poster":
+            f = tl.attempt(lambda: tl.TL.ownFilm(movie_id))
+            if f is not None and tl.attempt(lambda: tl.TL.savePoster(f.movie, f.chars)):
+                state.toast("Your poster is saved. Print it and hang it up!", "ok")
         elif what == "file":
             tl.backup(movie_id)
         elif what == "copy":

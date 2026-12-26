@@ -79,6 +79,44 @@
     return Promise.all([TL.store.getMovie(id), TL.store.chars(), TL.store.assets ? TL.store.assets() : null]).then(function (r) { return { movie: r[0].movie, chars: TL.charMap(r[1]) }; });
   };
 
+  /* A film poster (1200 x 1600) of a movie: its best moment, the title and who is in it. Movie menu, "Make a poster". */
+  TL.poster = function (movie, chars) {
+    var cv = document.createElement('canvas'); cv.width = 1200; cv.height = 1600;
+    var c = cv.getContext('2d'), scenes = TL.movieScenes(movie), COL = ['#4757ff', '#d6338a', '#0f8a4a', '#c2410c'], col = COL[TL.hash(movie.id || movie.name || 'x') % COL.length];
+    var s = scenes.slice().sort(function (a, b) { return score(b) - score(a); })[0];
+    function score(x) { return (x.title ? -5 : 0) + list(x.actors).length + list(x.bubbles).length * .5 + (x.beat === 'peak' ? 3 : x.beat === 'end' ? 1 : 0); }
+    c.fillStyle = col; c.fillRect(0, 0, 1200, 1600);
+    c.fillStyle = 'rgba(255,255,255,.12)'; for (var y = 30; y < 1600; y += 60) for (var x = 30; x < 1200; x += 60) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); }
+    function fit(text, font, size, w) { do { c.font = font.replace('#', size); size -= 4; } while (c.measureText(text).width > w && size > 30); return size + 4; }
+    function words(text, w, size, max) {  // one or two lines of big letters
+      var all = text.split(/\s+/), best = [text];
+      c.font = '400 ' + size + 'px "Lilita One", sans-serif';
+      if (c.measureText(text).width > w && all.length > 1) { var cut = 1, gap = 1e9; for (var i = 1; i < all.length; i++) { var d = Math.abs(c.measureText(all.slice(0, i).join(' ')).width - c.measureText(all.slice(i).join(' ')).width); if (d < gap) { gap = d; cut = i; } } best = [all.slice(0, cut).join(' '), all.slice(cut).join(' ')]; }
+      return best;
+    }
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    var name = String(movie.name || 'My cartoon'), lines = words(name, 1060, 170), size = Math.min.apply(null, lines.map(function (l) { return fit(l, '400 #px "Lilita One", sans-serif', lines.length > 1 ? 146 : 170, 1060); }));
+    c.font = '400 ' + size + 'px "Lilita One", sans-serif';
+    var top = lines.length > 1 ? 128 : 210;
+    lines.forEach(function (l, i) { var ly = top + i * size * 1.02; c.lineWidth = size * .2; c.strokeStyle = '#1a1d3a'; c.strokeText(l, 600, ly + 8); c.fillStyle = '#ffc532'; c.fillText(l, 600, ly); });
+    // the picture: a square cut out of the scene, round the people in it
+    var m = Object.assign({}, s, { id: movie.id, format: movie.format, bubbles: [], title: null }); delete m.more; delete m.cam;
+    var t = Math.min(s.dur || 3, Math.max(.5, TL.movieEnd(s) * .55)), fr = TL.frameOf(m), pic = TL.movieCanvas(m, chars || {}, t, Math.round(fr.w * 1.6), 1152);
+    var mid = list(s.actors).reduce(function (n, a) { return n + TL.actorAt(a, t).x; }, 0) / Math.max(1, list(s.actors).length), side = Math.min(pic.width, pic.height), sx = TL.clamp((mid - fr.x) * 1.6 - side / 2, 0, pic.width - side);
+    c.fillStyle = '#1a1d3a'; TL.rr(c, 94, 424, 1012, 892, 44); c.fill();
+    c.save(); TL.rr(c, 110, 434, 980, 860, 34); c.clip(); c.drawImage(pic, sx, side * .12, side, side * .8776, 110, 434, 980, 860); c.restore();
+    var cast = TL.castNames(scenes, chars || {}).slice(0, 5).join('  ·  ');
+    c.fillStyle = '#ffffff';
+    if (cast) { c.font = '800 34px Nunito, sans-serif'; c.fillText('Starring', 600, 1376); fit(cast, '400 #px "Lilita One", sans-serif', 64, 1060); c.fillText(cast, 600, 1436); }
+    c.font = '800 32px Nunito, sans-serif'; c.fillText('Made with ToonyLoony', 600, 1530);
+    return cv;
+  };
+  TL.savePoster = function (movie, chars) {
+    return Promise.all([document.fonts.load('400 60px "Lilita One"'), document.fonts.load('800 30px Nunito'), TL.loadPictures(movie)]).then(function () {
+      return new Promise(function (ok, no) { TL.poster(movie, chars).toBlob(function (b) { if (!b) return no(new Error('The poster couldn\'t be made.')); TL.download(b, TL.safeName(movie.name) + '-poster.png'); ok(true); }, 'image/png'); });
+    });
+  };
+
   TL.sheetHtml = function (movie, chars) {
     var cells = [], i;
     if (movie) TL.movieScenes(movie).forEach(function (s, n) {

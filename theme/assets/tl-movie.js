@@ -174,10 +174,27 @@
     ctx.restore();
   }
   TL.drawBubble = drawBubble;
+  /* The camera inside a scene (scene.cam, chosen in the Story tab): '' stands still, 'in' slowly closer, 'out' slowly
+     back, 'follow' walks along with an actor, 'shake'. scene.camOn = the actor it looks at (default: the first one
+     that isn't a prop). Returns {s, x, y}: how much closer, and the middle of the view in stage units. Never shows
+     anything outside the scene's own frame. */
+  TL.CAMS = [['', '📷', 'Stands still'], ['in', '🔍', 'Closer and closer'], ['out', '🔭', 'Further away'], ['follow', '🏃', 'Follows someone'], ['shake', '💥', 'Shakes']];
+  TL.camAt = function (movie, chars, t, fr) {
+    var cam = movie.cam; if (!cam) return null;
+    var as = movie.actors || [], on = as.filter(function (a) { return a.id === movie.camOn; })[0] || as.filter(function (a) { return !(TL.isProp && TL.isProp(TL.charFor(chars, a.char))); })[0] || as[0];
+    var u = TL.clamp(t / Math.max(1, movie.dur || 1), 0, 1), e = u * u * (3 - 2 * u), s = 1, x = fr.x + fr.w / 2, y = H / 2, dx = 0, dy = 0;
+    if (cam === 'shake') { s = 1.06; dx = (Math.sin(t * 47) + Math.sin(t * 31 + 1)) * 8; dy = (Math.sin(t * 41 + 2) + Math.sin(t * 53)) * 6; }
+    else {
+      s = cam === 'follow' ? 1.55 : 1 + .75 * (cam === 'out' ? 1 - e : e);
+      if (on) { var n = 0; x = y = 0; for (var k = -3; k <= 3; k++) { var st = TL.actorAt(on, Math.max(0, t + k * .14)); x += st.x; y += st.y; n++; } x /= n; y = y / n - 30 * (on.s || 1); }
+    }
+    var hw = fr.w / 2 / s, hh = H / 2 / s;
+    return { s: s, x: TL.clamp(x + dx, fr.x + hw, fr.x + fr.w - hw), y: TL.clamp(y + dy, hh, H - hh) };
+  };
   /* Draw the movie at time t in stage units (the caller maps the frame onto its canvas: TL.frameTransform).
      Returns hit boxes per actor. o: {frame (default: the movie's own shape), sel (actor id),
      live: {actorId: {x, y, f, anim, speed, local}} (recording), paths (bool), noBubbles,
-     flat (always 2D: saved thumbnails)}. With the 3D switch on (tl-3d-boot.js) the background and the actors are
+     cam (true: with the scene's camera move; playing and videos, never while editing), flat (always 2D: saved thumbnails)}. With the 3D switch on (tl-3d-boot.js) the background and the actors are
      painted in 3D by TL.r3d.draw; everything else here (order, hit boxes, paths, bubbles) stays the same. */
   TL.renderFrame = function (ctx, movie, chars, t, o) {
     o = o || {};
@@ -187,6 +204,8 @@
       return { a: a, st: st };
     });
     list.sort(function (p, q) { return movie.depth !== false ? (p.st.y + (p.a.z || 0) * 1000) - (q.st.y + (q.a.z || 0) * 1000) : (p.a.z || 0) - (q.a.z || 0); });
+    var cam = o.cam ? TL.camAt(movie, chars, t, fr) : null;
+    if (cam) { ctx.save(); ctx.beginPath(); ctx.rect(fr.x, 0, fr.w, H); ctx.clip(); ctx.translate(fr.x + fr.w / 2, H / 2); ctx.scale(cam.s, cam.s); ctx.translate(-cam.x, -cam.y); }
     var three = !o.flat && TL.r3d && TL.r3d.draw(ctx, movie, chars, t, fr, list, o);
     if (!three) TL.drawBackground(ctx, movie.bg, W, H, fr);
     if (o.paths && o.sel) {
@@ -213,6 +232,10 @@
         TL.rr(ctx, hit.x - 8, hit.y - 8, hit.w + 16, hit.h + 16, 16); ctx.stroke(); ctx.restore();
       }
     });
+    if (cam) {  // words stay their own size: only their anchor moves with the camera
+      ctx.restore();
+      hits.forEach(function (h) { var mx = fr.x + fr.w / 2, my = H / 2; h.x = (h.x - cam.x) * cam.s + mx; h.y = (h.y - cam.y) * cam.s + my; h.cx = (h.cx - cam.x) * cam.s + mx; h.cy = (h.cy - cam.y) * cam.s + my; h.w *= cam.s; h.h *= cam.s; });
+    }
     if (!o.noBubbles) (movie.bubbles || []).forEach(function (b) {
       if (t < b.t0 || t > b.t1 || !b.text) return;
       var h = b.actor ? hits.filter(function (x) { return x.id === b.actor; })[0] : null;

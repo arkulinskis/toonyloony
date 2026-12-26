@@ -279,6 +279,14 @@
     window.TL_STUDIO.add('next'); await sleep(500);
     ok(TL.movieScenes(window.TL_STUDIO.doc()).length === n0 + 1 && $$('.st-sc').length === n0 + 2, 'a second scene joins the storyboard strip');
 
+    document.querySelector('[data-tab="story"]').click(); await until(() => $('[data-cam="follow"]'), 'camera choices');
+    $('[data-cam="follow"]').click(); await sleep(300);
+    const cs = TL.splitMovie(window.TL_STUDIO.doc()).scenes[window.TL_STUDIO.state().scene], v = TL.camAt(cs, {}, 1, TL.frameOf(cs));
+    ok(cs.cam === 'follow' && cs.camOn && v.s > 1.5 && !TL.camAt({ actors: cs.actors }, {}, 1, TL.frameOf(cs)), 'the camera follows an actor; movies without a camera move are left alone');
+    await page('#watch/' + shareKey, () => $('[data-how="theatre"]'), 'watch page again');
+    $('[data-how="theatre"]').click();
+    ok(await until(() => shown($('.tt-stage')) && !shown($('.tl-player')), 'theatre view'), 'a shared cartoon also plays in the toy theatre');
+
     // ---------------------------------------------------------------- sign out
     await press('.anvil-role-avatar button');
     await press('.ui-menu button', 'Sign out');

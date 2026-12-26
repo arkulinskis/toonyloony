@@ -502,7 +502,7 @@
       TL.frameTransform(sctx, fr, stage.width, stage.height);
       var lv = live;
       if (moveOff && sel) { var a = actorById(sel), st = TL.actorAt(a, t); lv = {}; lv[sel] = Object.assign({}, st, { x: st.x + moveOff[0], y: st.y + moveOff[1] }); }
-      hits = TL.renderFrame(sctx, movie, chars, t, { frame: fr, sel: sel, paths: showPaths && !playing, live: lv, recording: !!rec });
+      hits = TL.renderFrame(sctx, movie, chars, t, { frame: fr, sel: sel, paths: showPaths && !playing, live: lv, recording: !!rec, cam: playing && !rec });
     }
     function movePlayhead() {
       var ph = view.querySelector('[data-ph]'); if (ph) { ph.style.left = (LAB + t * pps) + 'px'; ph.classList.toggle('rec', !!rec); }
@@ -627,6 +627,8 @@
       html += '<div class="ui-row st-scbtns"><button class="ui-btn sm" data-a="sceneleft"' + (cur ? '' : ' disabled') + ' aria-label="Move this scene earlier">⬅ Earlier</button><button class="ui-btn sm" data-a="sceneright"' + (cur < scenes.length - 1 ? '' : ' disabled') + ' aria-label="Move this scene later">Later ➡</button>' +
         '<button class="ui-btn sm" data-a="scenecopy"' + (scenes.length < TL.MAX_SCENES ? '' : ' disabled') + '>' + UI.icon('copy') + 'Copy</button>' + (scenes.length > 1 ? '<button class="ui-btn sm ghost danger" data-a="scenedel">' + UI.icon('trash') + 'Remove</button>' : '') + '</div>';
       if (cur) html += '<div class="tl-step">How does it begin?</div>' + chipsFor(TL.CUTS.map(function (c) { return [c[0], c[1] + ' ' + c[2]]; }), movie.cut || 'cut', 'data-cut');
+      html += '<div class="tl-step">The camera</div>' + chipsFor(TL.CAMS.map(function (c) { return [c[0], c[1] + ' ' + c[2]]; }), movie.cam || '', 'data-cam');
+      if (movie.cam && movie.cam !== 'shake' && movie.actors.length > 1) html += '<p class="small muted st-camq">Who does it look at?</p>' + chipsFor(movie.actors.map(function (a) { return [a.id, esc(a.name || 'Actor')]; }), movie.camOn || '', 'data-camon');
       html += '<div class="tl-step">Big words</div>' + (ti ? '<label class="ui-field"><span>The words</span><input type="text" data-tt maxlength="60" value="' + esc(ti.text) + '"></label>' +
         '<label class="ui-field"><span>Small line under it</span><input type="text" data-tby maxlength="60" value="' + esc(ti.by || '') + '" placeholder="A cartoon by the Pizza Team"></label>' +
         chipsFor(TL.TITLE_STYLES.map(function (s) { return [s[0], s[1] + ' ' + s[2]]; }), ti.style || 'big', 'data-tstyle') + '<button class="ui-btn sm ghost" data-a="deltitle" style="margin-top:8px">Take the words off</button>'
@@ -1025,6 +1027,14 @@
       if (reel) { stopAll(); if (!b.hasAttribute('data-scene')) goScene(cur, t); }
       if (b.hasAttribute('data-scene')) { goScene(+g('data-scene')); return; }
       if (b.hasAttribute('data-newscene')) { newScene(b); return; }
+      if (b.hasAttribute('data-cam') || b.hasAttribute('data-camon')) {
+        change(function () {
+          if (b.hasAttribute('data-camon')) movie.camOn = g('data-camon');
+          else if (g('data-cam')) { movie.cam = g('data-cam'); if (!movie.camOn || !actorById(movie.camOn)) { var who = actorById(sel) || movie.actors[0]; if (who) movie.camOn = who.id; } }
+          else { delete movie.cam; delete movie.camOn; }
+        });
+        pause(); t = 0; if (movie.cam) play(); return;  // show it right away
+      }
       if (b.hasAttribute('data-cut')) { change(function () { movie.cut = g('data-cut'); }); drawStrip(); peekCut(); return; }
       if (b.hasAttribute('data-tstyle')) { change(function () { movie.title.style = g('data-tstyle'); }); return; }
       if (b.hasAttribute('data-song')) { var sg = g('data-song'); change(function () { if (sg) head.song = { asset: sg, vol: head.song ? head.song.vol : .3 }; else delete head.song; }); if (sg) { TL.getBuffer(sg); TL.preview(sg, { vol: .5 }); } else TL.stopPreview(); return; }

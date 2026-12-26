@@ -17,6 +17,13 @@
           </div>
         </div>
         <anvil-component type="ToonyLoony.Components.Player" name="player"></anvil-component>
+        <div anvil:name="theatre_part"><anvil-component type="ToonyLoony.Components.Theatre" name="theatre"></anvil-component></div>
+        <div class="wt-how"><span>Watch it</span>
+          <div class="ui-seg" role="group" aria-label="Watch it as a film or in the toy theatre">
+            <button type="button" data-how="film" anvil:name="how_film" anvil:on-dom:click="self.how_click">🎬 As a film</button>
+            <button type="button" data-how="theatre" anvil:name="how_theatre" anvil:on-dom:click="self.how_click">🎭 In the toy theatre</button>
+          </div>
+        </div>
         <div class="wt-cta"><div><h2>Want to make one like this?</h2><p>Remix this one into your own copy, or build a character, teach it moves, then hold it and drag it around to film. Free!</p></div><a class="ui-btn yellow lg" href="#home">🎬 Start making</a></div>
       </div>
       <div class="ui-empty" anvil:name="missing_part">
