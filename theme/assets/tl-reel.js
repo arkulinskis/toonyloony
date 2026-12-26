@@ -267,7 +267,7 @@
   function talks(b) { return b && b.actor && b.text; }
   TL.MISSIONS = [
     ['scenes', '🎞️', 'Tell it in 3 scenes or more', function (d) { return TL.movieScenes(d).filter(function (s) { return list(s.actors).length; }).length >= 3; }],
-    ['title', '🔤', 'Start with a title', function (d) { return some(d, function (s) { return s.title && s.title.text && s.title.style !== 'end'; }); }],
+    ['title', '🔤', 'Start with a title', function (d) { return some(d, function (s) { return s.title && s.title.text && s.title.text !== 'My story' && s.title.style !== 'end'; }); }],
     ['end', '🏁', 'Finish with an end card', function (d) { return some(d, function (s) { return s.title && s.title.style === 'end'; }); }],
     ['two', '🎭', 'Move 2 actors or more', function (d) { var m = {}; TL.movieScenes(d).forEach(function (s) { list(s.actors).forEach(function (a) { if (list(a.takes).length) m[a.id] = 1; }); }); return Object.keys(m).length >= 2; }],
     ['say', '💬', 'Let them say 3 things', function (d) { return count(d, function (s) { return list(s.bubbles).filter(talks).length + list(s.clips).filter(function (c) { return c.kind === 'voice'; }).length; }) >= 3; }],

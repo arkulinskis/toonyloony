@@ -18,6 +18,19 @@ editor engines are JavaScript).
 - **Landing** (`#landing`): the pitch, a live mini stage that films itself, how it works, features, FAQ for kids and parents.
 - **My toons** (`#home`): new movie (shape, name, place, actors) / new character, your movies and cast, the sticker book (8 achievements), picks from the Theater.
   Guests see a note that their toons live on this device; members who made toons as a guest on that device can move them in.
+- **Stories in scenes** (studio, `tl-reel.js`): up to 12 scenes in one movie on a storyboard strip, title and end cards (cast named by
+  themselves), five cuts (straight, circle, curtain, fade, stripes), a question for each part of the story, whole-movie music and
+  playback. New movie asks "How long is your story?" (one scene, 3, 5); the Idea machine films in 3 scenes or 1.
+- **Toony talk** (speech bubbles): a typed line spoken in a made-up cartoon voice (kid, squeaky, deep, robot, alien), with lip-sync,
+  also in the saved video. Made in the browser: no microphone, no speech service, the text goes nowhere.
+- **Toy theatre** (`Components/Theatre`, `tl-theatre.js`): a 3D stage of blocks that plays a movie with paper puppets. Landing: our
+  example "The Last Slice" ("Take it apart" copies it into your studio). Home: your newest movie.
+- **This week's challenge** (Home): a title, a place, a prop and goals that tick themselves; worked out from the date, nothing counted.
+- **For grown-ups and teachers** (`#grownups`, linked from the footer and account pages only): class **story starters** (a
+  half-built stage behind a link `#starter/<key>`; `server_code/Starters.py` keeps premade actors, places and fixed goals only, no
+  words, names or uploads), a **film show** (many .toony files as one programme or one video, never uploaded) and printed
+  storyboard sheets (`tl-class.js`). Lifetime access ($19 once, off until a Stripe key is set) adds starters 2 to 40 and shows
+  with more than 3 films. The studio and everything a child makes stay free.
 - **Backup files (.toony):** Home's "💾 Keep your toons safe" card (**Save a backup** = everything, **Open a file**) and
   the movie menu's **📦 Save as a file** (one movie, its own characters and uploads). For guests the card says how many
   movies live only in this browser and the last backup, and turns yellow after a week without one. Opening adds copies

@@ -1197,7 +1197,8 @@ anvil-dropzone { display: contents; }
 .lp-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(24px, 5vw, 72px); align-items: end; margin-bottom: 26px; }
 .lp-hero .lp-open h1 { margin: 0; font-size: clamp(2.6rem, 6.4vw, 5rem); text-wrap: balance; }
 .lp-open .lp-lead { margin: 0 0 18px; font-size: 1.12rem; }
-.lp-plain { margin: 16px 0 0; font-weight: 700; color: var(--c-muted); }
+.lp-hero .lp-open em { white-space: nowrap; }
+.lp .lp-open .lp-plain { margin: 20px 0 0; font-weight: 700; color: var(--c-muted); }
 .lp-apart { display: flex; align-items: center; justify-content: space-between; gap: 14px 28px; flex-wrap: wrap; margin-top: 18px; padding-top: 18px; border-top: 2px solid var(--c-line); }
 .lp-apart p { margin: 0; max-width: 60ch; color: var(--c-muted); flex: 1 1 300px; }
 .lp-head.left { text-align: left; margin-left: 0; max-width: 720px; }
@@ -1228,7 +1229,8 @@ anvil-dropzone { display: contents; }
 .hm-week h2 { margin: 0 0 8px; font-size: 1.5rem; } .hm-week h2 span { color: var(--c-brand); }
 .hm-goals { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-weight: 700; color: var(--c-muted); }
 .hm-goals li { margin: 0; }
-.tl-safe:not(.warn) { background: none; border: 0; border-block: 2px solid var(--c-line); border-radius: 0; box-shadow: none; padding: 16px 0; margin-top: 30px; }
+.tl-safe:not(.warn) { background: none; border: 0; border-block: 2px solid var(--c-line); border-radius: 0; box-shadow: none; padding: 16px 0; }
+.tl-safe { margin-top: 30px; }
 @media (max-width: 860px) {
   .hm-hero { grid-template-columns: minmax(0, 1fr); }
   .hm-hero .tt-stage canvas { margin: 0; order: 0; max-width: none; }
@@ -1257,7 +1259,6 @@ anvil-dropzone { display: contents; }
 .gu-row-t { flex: 1 1 180px; min-width: 0; }
 .anvil-role-gu-name { font-weight: 800; }
 .gu-goal { display: inline-block; }
-.gu-goal .tl-chip.on { border-color: var(--c-brand); background: var(--c-brand-soft); }
 .gu-list { list-style: none; margin: 0; padding: 0; } .gu-list li { padding: 12px 0; margin: 0; }
 .anvil-role-gu-price { font: 400 2.2rem/1.1 var(--font-display); }
 @media (max-width: 860px) { .gu-sec { grid-template-columns: minmax(0, 1fr); } }

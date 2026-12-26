@@ -16,7 +16,7 @@ class Grownups(GrownupsTemplate):
     def __init__(self, args=(), **properties):
         super().__init__(**properties)
         self.films = []
-        self.goals = ["scenes", "title", "say"]
+        self.goals = ["two", "say", "sound"]
         self.used, self.limit = 0, 1
         me = state.me()
         self.starters_guest.visible = not me

@@ -171,6 +171,16 @@ Export sizes = TL.FORMATS[].out. Old movies need nothing (wide).
   In the app: `GL=1 python -I tools/ui_test.py --only flow.js` runs flow.js's 3D section with WebGL (without GL it checks
   the "no WebGL 2" message).
 
+## Scenes, theatre, class tools (New Dawn, 2026-12)
+- Movie document: scene 1 is the document itself, the others are in `movie.more`; `movie.song` = whole-movie music. Walk every
+  scene with `TL.movieScenes(doc)` (Python: `Toons.scenes_of`), length = `TL.movieLength`. Never read `movie.actors` alone when
+  collecting characters or uploads. A one-scene movie is exactly the old format, so old movies draw pixel for pixel the same.
+- Backups are v2 only when a movie has scenes or a song; v1 files open for good.
+- `tl-theatre.js` uses the app's own three.js bundle through nd-stage.js. New three.js classes: add to `tools/3d/three-entry.js`,
+  then `node tools/3d/bundle.mjs`. Preview without the app: `tools/3d/theatre.html`. Reduced motion: still scenes, arrows step.
+- Starters: `Starters.clean()` is a list of what may travel to a child. Keep it an allow-list; never pass on text or uploads.
+- Money is never mentioned in the studio, Home, landing or Theater: only on `#grownups` and `#profile`, and only with a key set.
+
 ## Gotchas
 
 - Guests: everything goes through `TL.store`; never call the toon server functions from a page for data guests also have.

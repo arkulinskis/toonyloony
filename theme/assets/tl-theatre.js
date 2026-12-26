@@ -202,7 +202,7 @@
         if (!calm && !paused) { T += dt; if (T >= total()) { T = 0; audio(); } }
         var p = at(), m = p.s.m, t = p.t;
         if (p.i !== now) { scenery(p); tell(); }
-        curtain(calm ? 1 : p.open * p.open * (3 - 2 * p.open));
+        curtain(calm ? 1 : p.open * p.open * (3 - 2 * p.open)); glass.material.opacity = calm ? 1 : Math.max(0, p.open * 2 - 1);  // no floating words on a closed curtain
         bulbs[0].material.color.setHex(calm || Math.floor(time * 2.5) % 2 ? 0xffe9a8 : 0x9a7428); bulbs[1].material.color.setHex(calm || !(Math.floor(time * 2.5) % 2) ? 0xffe9a8 : 0x9a7428);
         paintT -= dt; var paint = calm || paintT <= 0; if (paint) paintT = 1 / 24;
         if (!paint) return;

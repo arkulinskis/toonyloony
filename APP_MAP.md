@@ -35,6 +35,8 @@ around them with an offset instead of whole files.
   `TL.renderFrame`) + `tl-3d.js` (engine, loaded on demand with `three-tl.js`). Parts come from `TL.drawPart` (tl-rig.js),
   inflated; per-movie look `movie.look3d` set in the studio's 🧊 3D tab (`panel3d` in tl-screens.js). Premade backgrounds are
   cut into puffy pieces at their own depth (`buildSet`/`planScene`/`tracer` in tl-3d.js). See the guide's 3D section.
+- **Scenes** `tl-reel.js` (`movie.more`), **toy theatre** `tl-theatre.js` + `Components/Theatre`, **grown-ups** `Pages/Grownups`,
+  `Pages/Starter`, `server_code/Starters.py`, `tl-class.js`. See the guide's "Scenes, theatre, class tools".
 <!-- /NOTES -->
 
 ## Pages (`client_code/router.py`)
