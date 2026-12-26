@@ -12,6 +12,7 @@ import math
 import random
 
 from anvil.tables import app_tables
+import anvil.tables as tables
 
 from . import common as C
 
@@ -408,11 +409,18 @@ def state():
     return C.get_setting("demo", "never")  # "never" | "loaded" | "removed"
 
 
+@tables.in_transaction
+def _first_load():
+    """Two first visitors at the same moment: the second one waits, looks again and finds the demo already there."""
+    if state() == "never":
+        load()
+
+
 def ensure_loaded():
     """Call from the app's main data callables: loads the demo once, unless an admin removed it."""
     st = state()
     if st == "never":
-        load()
+        _first_load()
     elif st == "loaded" and C.get_setting("demo_set", 1) != DEMO_SET:
         top_up()
 
