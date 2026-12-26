@@ -10,7 +10,7 @@
 (async function () {
   /*AXE*/
   const PUBLIC = ['#landing', '#auth', '#auth/signup', '#home', '#cast', '#library', '#library/bg', '#theater', '#watch/demo-race'];
-  const MEMBER = ['#home', '#cast', '#library/voice', '#profile'];
+  const MEMBER = ['#home', '#cast', '#library/voice', '#grownups', '#profile'];
   const log = [], bad = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function until(fn, what, ms) {

@@ -36,7 +36,9 @@
     const reel = await movie('Rocket Race (Reel)', 'b:space', 'reel');
     const wide = await movie('Park Day', 'b:park', 'wide');
     const square = await movie('Beach Square', 'b:beach', 'square');
-    window.SEED = { home: '#home', reel: reel, wide: wide, square: square, char: ch.id };
+    const story = Object.assign(TL.storyExample(), { id: TL.uid('m'), name: 'The Last Slice' });
+    story.thumb = TL.movieThumb(story, {}, null); await TL.store.saveMovie(story);
+    window.SEED = { home: '#home', studio: '#studio/' + story.id, reel: reel, wide: wide, square: square, char: ch.id };
     return window.SEED;
   } catch (e) {
     return { error: String(e && e.message || e) };

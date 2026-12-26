@@ -39,7 +39,7 @@
     $$('.anvil-role-btn-block button').find((b) => /Create account/.test(b.textContent)).click();
     await until(() => location.hash === '#home' && window.UI_READY, 'signed in', 30000);
     const wide = await TL.makeMovie('Phone Wide', 'b:space', ['p_blox'], 'wide', []);
-    for (const h of ['#home', '#cast', '#library/voice', '#profile', '#studio/' + wide, '#landing']) await check(h);
+    for (const h of ['#home', '#cast', '#library/voice', '#grownups', '#profile', '#studio/' + wide, '#landing']) await check(h);
     log.push(bad.length ? 'PROBLEMS: ' + bad.join(' | ') : 'PASSED');
     return { ok: !bad.length, log: log };
   } catch (e) {

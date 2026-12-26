@@ -11,7 +11,7 @@
    Resolves to {ok, log}. Keep log lines ASCII (the Windows console). */
 (async function () {
   const PUBLIC = ['#landing', '#auth/signup', '#home', '#cast', '#library', '#theater', '#watch/demo-race'];
-  const MEMBER = ['#home', '#cast', '#library/voice', '#profile'];
+  const MEMBER = ['#home', '#cast', '#library/voice', '#grownups', '#profile'];
   const OVERUSED = ['inter', 'roboto', 'plus jakarta sans', 'geist', 'space grotesk', 'fraunces'];
   const phone = window.innerWidth < 600;
   const log = [], bad = [];

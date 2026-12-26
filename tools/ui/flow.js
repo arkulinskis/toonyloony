@@ -43,7 +43,7 @@
   try {
     // ---------------------------------------------------------------- landing (a visitor)
     await page('#landing', () => $('.lp-hero h1'), 'landing');
-    ok($('.lp-grown a[href="#auth/signup"]') && /Wide, Reel or Square/.test(document.body.textContent), 'landing: pitch, sign-up link and the canvas shapes');
+    ok($('.lp-adults a[href="#auth/signup"]') && /Wide, Reel or Square/.test(document.body.textContent), 'landing: pitch, sign-up link and the canvas shapes');
     ok(!$$('.ui-nav .nav-link').filter(shown).length, 'landing: the studio menu waits until you go in');
 
     // ---------------------------------------------------------------- a guest at home
@@ -175,7 +175,7 @@
     await until(() => !modal(), 'export closed');
 
     // ---------------------------------------------------------------- 3D (off by default; the studio's 3D tab)
-    ok(!TL.r3d.wanted() && !window.TL_THREE, '3D is off by default and nothing of it is loaded');
+    ok(!TL.r3d.wanted() && !$('script[src*="tl-3d.js"]'), '3D cartoons are off by default and their engine is not loaded');
     await press('[data-tab="look3d"]');
     if (!TL.r3d.supported()) {
       await until(() => /WebGL 2/.test($('[data-panel]').textContent), '3D tab explains there is no WebGL 2');
@@ -266,6 +266,18 @@
     await until(() => location.hash === '#watch/' + shareKey && window.UI_READY && $('.tl-player canvas'), 'shared watch page', 30000);
     const pc = $('.tl-player canvas');
     ok(pc.width === 1080 && pc.height === 1080 && /Square/.test(document.body.textContent), 'the shared movie plays in its own 1:1 shape');
+
+    // ---------------------------------------------------------------- a class story starter, and a second scene
+    await page('#grownups', () => $$('.gu-goal').length === 12, 'grown-ups page');
+    await press('#gu-starters button', 'Make the link');
+    const starter = await until(() => $('#gu-starters .gu-row a'), 'story starter', 20000);
+    await page(starter.getAttribute('href'), () => $('.sr-go button'), 'starter page');
+    ok($$('.hm-goals li').length === 3 && !/Flow Test Movie|Flow Tester/.test($('.sr-wrap').textContent), 'a story starter shows the goals and no names');
+    await press('.sr-go button', 'Start my movie');
+    await until(() => location.hash.indexOf('#studio/') === 0 && window.UI_READY && window.TL_STUDIO, 'starter in the studio', 30000);
+    const n0 = TL.movieScenes(window.TL_STUDIO.doc()).length;
+    window.TL_STUDIO.add('next'); await sleep(500);
+    ok(TL.movieScenes(window.TL_STUDIO.doc()).length === n0 + 1 && $$('.st-sc').length === n0 + 2, 'a second scene joins the storyboard strip');
 
     // ---------------------------------------------------------------- sign out
     await press('.anvil-role-avatar button');
