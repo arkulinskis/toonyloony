@@ -225,6 +225,9 @@ as_user(ana)
 s1 = ok(call("movie_share", "m_ana00001", True))
 assert s1["shared"] and s1["share_key"]
 key = s1["share_key"]
+_was = ana["display_name"]; ana["display_name"] = None
+assert call("watch_get", key)["card"]["author"] == "a cartoonist", "no name typed: a stranger never sees a piece of the email address"
+ana["display_name"] = _was
 assert ok(call("movie_share", "m_ana00001", True))["share_key"] == key, "sharing again keeps the same link"
 assert call("theater_list")["mine"][0]["key"] == key and all(c["key"] != key for c in call("theater_list")["featured"]), "shared isn't featured"
 

@@ -21,7 +21,7 @@ def _remixes(r):
 
 def _card(r, me=None, with_data=False):
     d = r["data"] or {}
-    out = {"key": r["share_key"], "name": r["name"], "author": C.name_of(r["owner"]), "thumb": r["thumb"],
+    out = {"key": r["share_key"], "name": r["name"], "author": C.public_name(r["owner"]), "thumb": r["thumb"],
            "dur": r["dur"] or 0, "views": r["views"] or 0, "remixes": _remixes(r), "featured": bool(r["featured"]),
            "mine": me is not None and r["owner"] == me, "demo": bool(r["is_demo"]),
            "bg": d.get("bg") if isinstance(d.get("bg"), str) else None, "format": Toons.shape_of(d)}
@@ -83,7 +83,7 @@ def _remix_source(src):
     k = src.get("key")
     o = app_tables.movies.get(share_key=k) if _key_ok(k) else None
     if o is not None and o["shared"]:
-        return {"key": k, "name": o["name"], "author": C.name_of(o["owner"]), "live": True}
+        return {"key": k, "name": o["name"], "author": C.public_name(o["owner"]), "live": True}
     return {"key": None, "name": C.text(src.get("name"), 60) or "a cartoon", "author": C.text(src.get("author"), 60),
             "live": False}
 
@@ -134,7 +134,7 @@ def report_toon(key, reason):
 
 # ------------------------------------------------------------------------------------------------- admin
 def _admin_row(r):
-    return {"key": r["share_key"], "name": r["name"], "author": C.name_of(r["owner"]),
+    return {"key": r["share_key"], "name": r["name"], "author": C.public_name(r["owner"]),
             "email": r["owner"]["email"] if r["owner"] is not None and not r["is_demo"] else "",
             "featured": bool(r["featured"]), "views": r["views"] or 0, "dur": r["dur"] or 0,
             "thumb": r["thumb"], "updated": C.iso(r["updated"]), "demo": bool(r["is_demo"]),
