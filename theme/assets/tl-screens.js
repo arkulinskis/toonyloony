@@ -470,8 +470,8 @@
     }
     function tip() {
       var el = view.querySelector('[data-tip]'); if (!el) return;
-      var anyTake = movie.actors.some(function (a) { return a.takes && a.takes.length; });
-      if (!movie.actors.length && movie.title) el.hidden = true;
+      var anyTake = scenes.some(function (s) { return s.actors.some(function (a) { return a.takes && a.takes.length; }); });
+      if (reel || movie.title) el.hidden = true;
       else if (!movie.actors.length) { el.hidden = false; el.textContent = '➕ Add an actor from the Cast tab to start!'; }
       else if (!anyTake && !rec) { el.hidden = false; el.textContent = tool === 'move' ? '✋ Drag a character to put it in place.' : '👆 Press and HOLD a character, then move it around. Let go to stop recording!'; }
       else el.hidden = true;
@@ -525,7 +525,7 @@
       Promise.all([TL.preloadAudio(d), TL.loadPictures(d)]).then(function () {
         if (dead || reel) return;
         reel = TL.reel(d, chars); if (cur === scenes.length - 1) from = 0;
-        playFrom = from; playWall = performance.now(); mixer = TL.mixer(reel.sound); mixer.start(from); drawTop();
+        playFrom = from; playWall = performance.now(); mixer = TL.mixer(reel.sound); mixer.start(from); drawTop(); tip();
       });
     }
     function stopAll() { if (!reel) return; reel = null; if (mixer) mixer.stop(); needs = true; drawTop(); }
@@ -621,7 +621,7 @@
     }
     function panelStory() {
       var ms = TL.missionState(doc()), b = movie.beat && TL.BEATS[movie.beat], ti = movie.title, song = head.song && head.song.asset, html = '';
-      if (ms.length) html += '<div class="st-mission"><b>🎯 Your mission</b><ul>' + ms.map(function (m) { return '<li class="' + (m.done ? 'done' : '') + '"><span aria-hidden="true">' + (m.done ? '✅' : m.emoji) + '</span>' + esc(m.text) + (m.done ? '<span class="sr-only"> (done)</span>' : '') + '</li>'; }).join('') + '</ul></div>';
+      if (ms.length) html += '<div class="st-mission"><b>🎯 Your mission</b><ul>' + ms.map(function (m) { return '<li class="' + (m.done ? 'done' : '') + '"><span aria-hidden="true">' + (m.done ? '✅' : m.emoji) + '</span>' + esc(m.text) + (m.done ? '<span class="ui-sr"> (done)</span>' : '') + '</li>'; }).join('') + '</ul></div>';
       html += '<div class="st-item-h"><h3>' + esc(sceneName(movie, cur)) + '</h3><span class="small muted">' + (cur + 1) + ' of ' + scenes.length + '</span></div>';
       if (b) html += '<p class="st-ask">' + b.ask + '</p>';
       html += '<div class="ui-row st-scbtns"><button class="ui-btn sm" data-a="sceneleft"' + (cur ? '' : ' disabled') + ' aria-label="Move this scene earlier">⬅ Earlier</button><button class="ui-btn sm" data-a="sceneright"' + (cur < scenes.length - 1 ? '' : ' disabled') + ' aria-label="Move this scene later">Later ➡</button>' +

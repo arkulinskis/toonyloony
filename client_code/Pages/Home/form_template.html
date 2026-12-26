@@ -11,7 +11,7 @@
             <anvil-component type="Button" name="idea_button" prop:text="🎲 Idea machine" prop:role='["btn", "btn-lg", "hm-ghost"]'></anvil-component>
           </div>
         </div>
-        <canvas width="360" height="270" anvil:dom-node="duo" aria-hidden="true"></canvas>
+        <anvil-component type="ToonyLoony.Components.Theatre" name="theatre"></anvil-component>
       </section>
 
       <div class="tl-banner" anvil:name="import_banner">
@@ -19,6 +19,21 @@
         <anvil-component type="Label" name="import_label" prop:role='["banner-text"]'></anvil-component>
         <anvil-component type="Button" name="import_button" prop:text="Move them in" prop:role='["btn", "btn-primary"]'></anvil-component>
       </div>
+      <section class="hm-week" aria-labelledby="week-h">
+        <div class="hm-week-t"><h2 id="week-h">This week's challenge: <span anvil:dom-node="week_name"></span></h2>
+          <ul class="hm-goals" anvil:dom-node="week_goals"></ul></div>
+        <anvil-component type="Button" name="week_button" prop:text="🎬 Make it" prop:role='["btn", "btn-primary", "btn-lg"]'></anvil-component>
+      </section>
+
+      <div class="tl-sec">
+        <h2>🎬 My movies</h2>
+        <anvil-component type="Button" name="new_movie_small" prop:text="New movie" prop:role='["btn", "btn-sm", "ic-plus"]'></anvil-component>
+      </div>
+      <div class="tl-tiles hm-movies">
+        <anvil-component type="RepeatingPanel" name="movies_panel" prop:item_template="ToonyLoony.Items.MovieTile" prop:role='["contents"]'></anvil-component>
+        <button type="button" class="tl-tile new" anvil:on-dom:click="self.new_movie_click"><i class="ic ic-plus"></i><b>New movie</b><span class="sub">Pick a shape, a place and some actors</span></button>
+      </div>
+
       <section class="tl-safe" anvil:name="safe_card" aria-labelledby="safe-h">
         <span class="big" aria-hidden="true">💾</span>
         <div class="tl-safe-text">
@@ -34,15 +49,6 @@
       </section>
 
       <div class="tl-sec">
-        <h2>🎬 My movies</h2>
-        <anvil-component type="Button" name="new_movie_small" prop:text="New movie" prop:role='["btn", "btn-sm", "ic-plus"]'></anvil-component>
-      </div>
-      <div class="tl-tiles hm-movies">
-        <anvil-component type="RepeatingPanel" name="movies_panel" prop:item_template="ToonyLoony.Items.MovieTile" prop:role='["contents"]'></anvil-component>
-        <button type="button" class="tl-tile new" anvil:on-dom:click="self.new_movie_click"><i class="ic ic-plus"></i><b>New movie</b><span class="sub">Pick a shape, a place and some actors</span></button>
-      </div>
-
-      <div class="tl-sec">
         <h2>🧍 My cast</h2>
         <a class="ui-btn sm" href="#cast">See all <i class="ic ic-arrow"></i></a>
       </div>
@@ -55,7 +61,7 @@
         <h2>⭐ Sticker book</h2>
         <anvil-component type="Label" name="sticker_count" prop:role='["sec-note"]'></anvil-component>
       </div>
-      <div class="ui-card">
+      <div class="hm-book">
         <div class="hm-quest"><div class="bar" role="img" anvil:dom-node="quest"><i anvil:dom-node="quest_fill"></i></div></div>
         <div class="tl-stickers">
           <anvil-component type="RepeatingPanel" name="stickers_panel" prop:item_template="ToonyLoony.Items.Sticker" prop:role='["contents"]'></anvil-component>

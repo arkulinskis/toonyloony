@@ -10,15 +10,16 @@ Written by tools/lifetime_rollout.py from APP_MAKER/money/lifetime/plan.json; ed
 """
 APP_NAME = "ToonyLoony"
 FREE = [
-    "Character builder",
-    "One cartoon",
-    "Watermarked export",
+    "The whole studio for every child: all scenes, characters, sounds, voices and 3D",
+    "Saving, backups, video files and watch links",
+    "Opening a class story starter, always",
+    "1 story starter to give out, and film shows with up to 3 films",
+    "Printed storyboard sheets",
 ]
 PAID = [
-    "Unlimited cartoons",
-    "Clean MP4 export",
-    "Every character",
+    "Up to 40 story starters for your classes, clubs or family",
+    "Film shows with as many films as you like, saved as one video",
 ]
-PRICE = 34
+PRICE = 19
 CAPS = {}
 FREE_CAPS = {}

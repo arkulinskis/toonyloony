@@ -23,7 +23,7 @@ class Export(ExportTemplate):
         self.result = tl.NULL
         state.heading(self.title_label, 2)
         self.lead_label.text = ("Your movie plays from start to finish while we record it (%d seconds). Keep this tab open!"
-                                % math.ceil(float(movie.dur or 1)))
+                                % math.ceil(float(tl.TL.movieLength(movie))))
         self.shapes_panel.add_event_handler("x-pick", self._shape)
         self.progress_box.visible = False
         self.download_button.visible = False

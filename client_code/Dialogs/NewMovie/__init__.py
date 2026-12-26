@@ -10,7 +10,7 @@ NAMES = ["The Big Adventure", "Super Silly Day", "The Mystery of the Missing Soc
 
 
 class NewMovie(NewMovieTemplate):
-    """New movie: a name, the canvas shape (Wide, Reel, Square, Portrait), a place and up to 4 actors. Saves it
+    """New movie: a name, one scene or a story in several (TL.PLANS), the canvas shape (Wide, Reel, Square, Portrait), a place and up to 4 actors. Saves it
     (TL.makeMovie: guests in this browser, members on the server) and closes with its id, or None.
     "Give me an idea" closes with "idea" (tl.new_movie then opens the Idea machine)."""
 
@@ -25,6 +25,8 @@ class NewMovie(NewMovieTemplate):
         self.cast = mine + presets
         self.picked = [mine[0]["id"]] if mine else ["p_blox", "p_biscuit"]
         self.shape = state.store_get("lastShape", "wide")
+        self.plan = state.store_get("lastPlan", "one")
+        self._show_plan()
         self.bg = random.choice(tl.py_value(tl.TL.SCENES))["id"]
         self.scenes = [{"id": s["id"], "name": s["emoji"] + " " + s["name"], "img": str(tl.TL.bgPic(s["id"]))}
                        for s in tl.py_value(tl.TL.SCENES)]
@@ -40,6 +42,15 @@ class NewMovie(NewMovieTemplate):
                                  for c in self.cast]
         if focus:
             state.refocus(self, focus)
+
+    def _show_plan(self):
+        for name, el in (("one", self.plan_one), ("three", self.plan_three), ("five", self.plan_five)):
+            el.classes["on"] = name == self.plan
+            state.set_attr(el, "aria-pressed", "true" if name == self.plan else "false")
+
+    def plan_click(self, event):
+        self.plan = str(event.currentTarget.getAttribute("data-plan"))
+        self._show_plan()
 
     def _shape(self, key, **event_args):
         self.shape = key
@@ -62,8 +73,9 @@ class NewMovie(NewMovieTemplate):
     def start_button_click(self, **event_args):
         self.start_button.enabled = False
         state.store_set("lastShape", self.shape)
+        state.store_set("lastPlan", self.plan)
         movie_id = tl.TL.makeMovie((self.name_box.text or "").strip() or "My cartoon", self.bg, tl.js_value(self.picked),
-                                   self.shape, self.my_chars)
+                                   self.shape, self.my_chars, tl.js_value({"plan": self.plan}))
         self.raise_event("x-close-alert", value=str(movie_id))
 
     @handle("idea_button", "click")

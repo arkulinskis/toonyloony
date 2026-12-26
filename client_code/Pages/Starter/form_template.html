@@ -1,0 +1,28 @@
+<anvil-form layout="ToonyLoony.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap sr-wrap">
+      <div anvil:name="found_part">
+        <div class="sr-head">
+          <h1>The stage is set. What happens next?</h1>
+          <p class="lp-lead">Someone put up the places and the actors. The story is yours: move them, give them words and finish it your way.</p>
+        </div>
+        <anvil-component type="ToonyLoony.Components.Theatre" name="theatre"></anvil-component>
+        <div class="sr-go">
+          <div anvil:name="goals_part">
+            <h2>Things to try</h2>
+            <ul class="hm-goals" anvil:dom-node="goals"></ul>
+          </div>
+          <div>
+            <anvil-component type="Button" name="start_button" prop:text="🎬 Start my movie" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+            <p class="small muted">You get your own copy. Nobody sees it unless you share it.</p>
+          </div>
+        </div>
+      </div>
+      <div class="ui-empty" anvil:name="missing_part">
+        <span class="ui-empty-emoji" aria-hidden="true">🎭</span><h2>This stage is empty</h2>
+        <anvil-component type="Label" name="missing_label"></anvil-component>
+        <a class="ui-btn" href="#home">Make your own cartoon</a>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

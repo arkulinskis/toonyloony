@@ -5,7 +5,7 @@ from ... import router, state, tl
 
 
 class MovieTile(MovieTileTemplate):
-    """One of your movies on Home. item = a movie summary {id, name, thumb, dur, actors, updated, shared, share_key,
+    """One of your movies on Home. item = a movie summary {id, name, thumb, dur, scenes, actors, updated, shared, share_key,
     format}. The tile opens the studio; "More" asks the page (x-more) for the menu."""
 
     def __init__(self, **properties):
@@ -19,7 +19,8 @@ class MovieTile(MovieTileTemplate):
         else:
             pic.style.display = "none"
         self.name_label.text = m.get("name") or "My cartoon"
-        sub = "%s · %s" % (tl.fmt_time(m.get("dur")), state.plural(m.get("actors") or 0, "actor"))
+        scenes = m.get("scenes") or 1
+        sub = "%s · %s" % (tl.fmt_time(m.get("dur")), "%d scenes" % scenes if scenes > 1 else state.plural(m.get("actors") or 0, "actor"))
         self.sub_label.text = sub + (" · " + state.ago(m["updated"]) if m.get("updated") else "")
         self.shared_badge.visible = bool(m.get("shared"))
         badge = tl.shape_badge(m.get("format"))

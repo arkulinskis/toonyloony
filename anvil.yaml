@@ -358,6 +358,38 @@ db_schema:
     indexes: []
     server: full
     title: Movies
+  starters:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: key
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: data
+      type: simpleObject
+    - admin_ui:
+        order: 3
+        width: 200
+      name: opens
+      type: number
+    - admin_ui:
+        order: 4
+        width: 200
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Class story starters
   users:
     client: none
     columns:
@@ -515,21 +547,23 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="ptkszwg" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=ff9c627a2c">
-    <link rel="stylesheet" href="_/theme/app.css?v=42fe9791dc">
+    <link rel="stylesheet" href="_/theme/app.css?v=20319daee0">
     <script src="_/theme/app-kit.js?v=656a4a9c99"></script>
     <script src="_/theme/tl-kit.js?v=09d8ad47f4"></script>
     <script src="_/theme/tl-audio.js?v=0c104141d4"></script>
     <script src="_/theme/tl-core.js?v=a0ef83bf5f"></script>
     <script src="_/theme/tl-backup.js?v=bb0c097a64"></script>
-    <script src="_/theme/tl-movie.js?v=0a54e4e594"></script>
+    <script src="_/theme/tl-movie.js?v=97aed42e20"></script>
     <script src="_/theme/tl-reel.js?v=f0f9d9599a"></script>
     <script src="_/theme/tl-rig.js?v=c3f5b9420f"></script>
     <script src="_/theme/tl-props.js?v=933452083c"></script>
     <script src="_/theme/tl-scenes.js?v=5309d9dacc"></script>
     <script src="_/theme/tl-ui.js?v=d5db76f848"></script>
     <script src="_/theme/tl-show.js?v=9e4033eb92"></script>
-    <script src="_/theme/tl-screens.js?v=e0e04559c7"></script>
-    <script>window.TL3D_FILES = { 'three-tl.js': '_/theme/three-tl.js?v=d29ee5f6b0', 'tl-3d.js': '_/theme/tl-3d.js?v=cbb16c0592' };</script>
+    <script src="_/theme/tl-theatre.js?v=6e918b299d"></script>
+    <script src="_/theme/tl-class.js?v=d5ef0a9a01"></script>
+    <script src="_/theme/tl-screens.js?v=fe0e460841"></script>
+    <script>window.TL3D_FILES = { 'three-tl.js': '_/theme/three-tl.js?v=5a3af10ae5', 'tl-3d.js': '_/theme/tl-3d.js?v=cbb16c0592' };</script>
     <script src="_/theme/tl-3d-boot.js?v=f50d3c8d9c"></script>
 package_name: ToonyLoony
 runtime_options:

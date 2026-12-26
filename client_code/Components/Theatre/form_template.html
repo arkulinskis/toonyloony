@@ -1,0 +1,23 @@
+---
+custom_component: true
+properties: []
+toolbox_item:
+  title: Toy theatre
+  group: ToonyLoony
+help_text: |
+  A 3D toy theatre that plays a ToonyLoony movie with paper puppets (theme/assets/tl-theatre.js). Call load(movie, chars,
+  caption) with JS objects from the engine. Every action is a normal button below the stage; without WebGL a still picture
+  of the movie stays.
+---
+<div class="tt">
+  <div class="tt-stage" anvil:dom-node="host"><canvas class="nd-still" width="1280" height="720" anvil:dom-node="still" role="img" aria-label="The movie's stage"></canvas></div>
+  <div class="tt-bar">
+    <anvil-component type="Label" name="caption_label" prop:role='["tt-cap"]'></anvil-component>
+    <div class="tt-btns" anvil:name="controls">
+      <button type="button" aria-label="Scene before" title="Scene before" anvil:on-dom:click="self.prev_click"><span aria-hidden="true">⏮</span></button>
+      <button type="button" anvil:dom-node="play" anvil:on-dom:click="self.play_click"></button>
+      <button type="button" aria-label="Next scene" title="Next scene" anvil:on-dom:click="self.next_click"><span aria-hidden="true">⏭</span></button>
+      <button type="button" class="wide" anvil:dom-node="sound" anvil:on-dom:click="self.sound_click"></button>
+    </div>
+  </div>
+</div>

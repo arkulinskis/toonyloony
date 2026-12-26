@@ -27,6 +27,12 @@
     </div>
   </div>
   <anvil-component type="Label" name="story_label" prop:role='["im-story"]'></anvil-component>
+  <div class="im-how"><span>Film it as</span>
+    <div class="ui-seg" role="group" aria-label="Film it as">
+      <button type="button" data-how="story" anvil:name="how_story" anvil:on-dom:click="self.how_click">3 scenes and a title</button>
+      <button type="button" data-how="one" anvil:name="how_one" anvil:on-dom:click="self.how_click">1 scene</button>
+    </div>
+  </div>
   <div class="ui-row end dlg-actions im-actions">
     <anvil-component type="Button" name="today_button" prop:text="⭐ Today's idea" prop:role='["btn", "btn-ghost"]'></anvil-component>
     <anvil-component type="Button" name="spin_button" prop:text="🎲 Spin" prop:role='["btn", "btn-primary", "btn-lg"]'></anvil-component>

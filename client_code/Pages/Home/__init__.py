@@ -8,7 +8,8 @@ from ... import router, state, tl
 
 
 class Home(HomeTemplate):
-    """#home: "My toons", for guests and members. Big start buttons, your movies and cast, the sticker book, fresh
+    """#home: "My toons", for guests and members. Big start buttons beside a toy theatre playing your
+    newest movie, this week's challenge, your movies and cast, the sticker book, fresh
     cartoons from the Theater. The "Keep your toons safe" card saves and opens .toony backup files (tl.backup /
     tl.open_backup); for guests it says how many movies live only in this browser and turns yellow when the last
     backup is over a week old. Members who made toons as a guest on this device are offered to move them into their
@@ -18,6 +19,7 @@ class Home(HomeTemplate):
         super().__init__(**properties)
         self.movies_panel.add_event_handler("x-more", self._more)
         state.heading(self.hello_label, 1)
+        self._draw_week()
         self.load()
 
     def load(self):
@@ -108,7 +110,42 @@ class Home(HomeTemplate):
 
     @handle("", "show")
     def form_show(self, **event_args):
-        tl.TL.show.duo(self.dom_nodes["duo"])
+        self._now_showing()
+
+    def _now_showing(self):
+        """The newest movie of yours on the toy theatre; our example until you have one."""
+        if self.movies:
+            try:
+                f = tl.TL.ownFilm(self.movies[0]["id"])
+                self.theatre.load(f.movie, f.chars, "Now showing: %s" % (f.movie.name or "My cartoon"))
+                return
+            except Exception as e:
+                print("now showing: %r" % (e,))  # the page works without it; the example stands in
+        self.theatre.load(tl.TL.storyExample(), tl.js_value({}), "Our example: The Last Slice")
+
+    # ---- this week's challenge (worked out from the date in the browser: nothing is counted or sent)
+    def _draw_week(self):
+        c = self.week = tl.py_value(tl.TL.challenge())
+        self.dom_nodes["week_name"].textContent = c["name"]
+        box = self.dom_nodes["week_goals"]
+        box.innerHTML = ""
+        for g in c["goals"]:
+            li = window.document.createElement("li")
+            li.textContent = "%s %s" % (g["emoji"], g["text"])
+            box.appendChild(li)
+
+    @handle("week_button", "click")
+    def week_button_click(self, **event_args):
+        self.week_button.enabled = False
+        c, mine = self.week, tl.TL.store.chars()
+        first = [str(x.id) for x in list(mine)[:1]] or ["p_blox"]
+        movie_id = tl.attempt(lambda: tl.TL.makeMovie(c["name"], c["bg"], tl.js_value(first + ["p_biscuit"]),
+                                                      state.store_get("lastShape", "wide"), mine,
+                                                      tl.js_value({"mission": c["mission"], "prop": c["prop"]})))
+        if movie_id:
+            router.go("studio", str(movie_id))
+        else:
+            self.week_button.enabled = True
 
     # ---- start buttons
     def _new_movie(self):

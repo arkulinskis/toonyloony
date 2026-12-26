@@ -25,6 +25,8 @@ PAGES = {
     "library": (None, "Library"),
     "theater": (None, "Theater"),
     "watch": (None, "Watch"),
+    "grownups": (None, "For grown-ups and teachers"),
+    "starter": (None, "A story to finish"),
     "profile": ("user", "Your profile"),
     "admin": ("admin", "Admin"),
 }
@@ -65,6 +67,12 @@ def _form(name):
     if name == "watch":
         from .Pages.Watch import Watch
         return Watch
+    if name == "grownups":
+        from .Pages.Grownups import Grownups
+        return Grownups
+    if name == "starter":
+        from .Pages.Starter import Starter
+        return Starter
     if name == "profile":
         from .Pages.Profile import Profile
         return Profile

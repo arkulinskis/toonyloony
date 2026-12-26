@@ -205,9 +205,19 @@ ok(call("movie_save", dict(mv, id="m_ana00009", format="<script>")))
 assert [m for m in call("toons_home")["movies"] if m["id"] == "m_ana00009"][0]["format"] == "wide", "an unknown shape reads as Wide"
 ok(call("movie_delete", "m_ana00009"))
 bad(call("movie_save", dict(mv, id="nope")))
-bad(call("movie_save", dict(mv, id="m_ana00002", actors=[{"x": "y" * 1600000}])), "too big")
+bad(call("movie_save", dict(mv, id="m_ana00002", actors=[{"x": "y" * 3100000}])), "too big")
+# several scenes in one movie (movie.more): lengths add up, every scene's characters and uploads count
+multi = dict(mv, id="m_anamulti1", dur=4, more=[{"dur": 6.5, "bg": "b:space", "actors": [{"id": "x1", "char": "c_scenetwo1", "takes": [{"id": "k"}]}], "clips": [{"asset": "a_scenetwo1"}]}, "junk"],
+             song={"asset": "a_songsong1"})
+ok(call("movie_save", multi))
+mm = [m for m in call("toons_home")["movies"] if m["id"] == "m_anamulti1"][0]
+assert mm["scenes"] == 2 and mm["dur"] == 10.5, mm
+chars_, uploads_ = M["Toons"].refs_of(multi)
+assert "c_scenetwo1" in chars_ and "a_scenetwo1" in uploads_ and "a_songsong1" in uploads_
+bad(call("movie_save", dict(mv, id="m_ana00002", more=[{"dur": 1}] * 12)), "13 scenes")
+ok(call("movie_delete", "m_anamulti1"))
 ok(call("movie_save", dict(mv, dur=9999)))
-assert T.movies.get(uid="m_ana00001")["dur"] == 180, "length is capped"
+assert T.movies.get(uid="m_ana00001")["dur"] == M["Toons"].MAX_DUR, "length is capped"
 as_user(bob)
 bad(call("movie_get", "m_ana00001"))
 bad(call("movie_share", "m_ana00001", True), "can't share someone else's movie")
@@ -297,6 +307,41 @@ ok(call("demo_load"))
 ok(call("demo_load"))
 assert len(call("theater_list")["featured"]) == len(M["DemoData"].DEMO_MOVIES), "reloading replaces the demo instead of doubling it"
 
+# ---------------------------------------------------------------------------------- class story starters
+S = M["Starters"]
+as_user(ana)
+secret_movie = {"id": "m_starter001", "name": "Private name of a child", "dur": 5, "bg": "a_upload0001", "format": "reel", "idea": {"note": "hello"},
+                "title": {"text": "Call me at 555", "by": "Someone", "style": "big"}, "song": {"asset": "a_song00001"},
+                "actors": [{"id": "a1", "name": "Real Name", "char": "c_own000001", "x": "bad", "y": 5e9, "s": 1, "takes": [{"note": "x"}]},
+                           {"id": "a2", "name": "B", "char": "p_blox", "x": 10, "y": 20, "s": 1.5, "flip": True}],
+                "bubbles": [{"text": "secret words"}], "clips": [{"asset": "a_voice0001"}],
+                "more": [{"dur": 4, "bg": "b:space", "beat": "problem", "cut": "<script>", "actors": []}]}
+ok(call("movie_save", secret_movie))
+st = ok(call("starter_create", "m_starter001", ["title", "say", "hack", "end", "music", "own", "two"]))["starter"]
+kept = json.dumps(st["data"])
+for word in ("Private", "555", "Someone", "Real Name", "secret", "a_", "c_own", "hello", "script", "hack"):
+    assert word not in kept, "a starter must not carry %r" % word
+assert len(st["goals"]) == S.MAX_GOALS and st["data"]["format"] == "reel" and len(st["data"]["scenes"]) == 2
+assert st["data"]["scenes"][0]["actors"][0]["char"] == "p_blox" and st["data"]["scenes"][0]["bg"] == "b:park"
+ok(call("starter_create", "m_starter001", []))  # payments off: no limit of one
+old_unlocked = M["Lifetime"].unlocked
+M["Lifetime"].unlocked = lambda *a, **k: False
+assert call("starter_create", "m_starter001", [])["error"] == M["Lifetime"].LOCKED_MESSAGE, "the server keeps the free limit"
+assert call("starter_list")["limit"] == S.FREE_STARTERS and len(call("starter_list")["items"]) == 2, "older starters stay"
+as_user(None)
+got = ok(call("starter_get", st["key"]))
+assert set(got) == {"ok", "data"}, "a student sees nothing about who made it"
+ok(call("starter_get", st["key"]))
+assert T.starters.get(key=st["key"])["opens"] == 1, "one visit counts once"
+M["Lifetime"].unlocked = old_unlocked
+assert call("starter_get", "nope")["ok"] is False and call("starter_get", None)["ok"] is False
+as_user(admin)
+ok(call("starter_delete", st["key"]))
+assert T.starters.get(key=st["key"]) is not None, "only the owner deletes a starter"
+as_user(ana)
+ok(call("starter_delete", st["key"]))
+assert T.starters.get(key=st["key"]) is None
+
 # ---------------------------------------------------------------------------------- Privacy & Terms
 if "legal_server" in M:
     as_user(ana)
@@ -307,7 +352,7 @@ if "legal_server" in M:
 
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
-PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "theater_list", "watch_get", "report_toon", "remix_noted", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm"}
+PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "theater_list", "watch_get", "report_toon", "remix_noted", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm", "starter_get"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

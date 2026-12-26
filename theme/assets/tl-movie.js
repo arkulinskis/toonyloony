@@ -173,6 +173,7 @@
     lines.forEach(function (l, i) { ctx.fillText(l, x + bw / 2, y + pad * .7 + i * lh + (shout ? 2 : 0)); });
     ctx.restore();
   }
+  TL.drawBubble = drawBubble;
   /* Draw the movie at time t in stage units (the caller maps the frame onto its canvas: TL.frameTransform).
      Returns hit boxes per actor. o: {frame (default: the movie's own shape), sel (actor id),
      live: {actorId: {x, y, f, anim, speed, local}} (recording), paths (bool), noBubbles,

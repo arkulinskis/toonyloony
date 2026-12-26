@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- The toy theatre (tl-theatre.js) without the app. Serve the app folder and open this page (?at=<seconds> freezes it). -->
+<html><head><meta charset="utf-8"><title>Toy theatre preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme/assets/nd.css"><style>body{margin:0;background:#eef1ff}#s{width:100%;aspect-ratio:16/9.6}.nd-still{width:100%;height:100%}</style></head>
+<body><div id="s"><canvas class="nd-still" width="1280" height="720"></canvas></div>
+<script>window.TL_BRIDGE = { call: function () { return Promise.reject(new Error('no server here')); } };</script>
+<script src="/theme/assets/app-kit.js"></script><script src="/theme/assets/tl-kit.js"></script><script src="/theme/assets/tl-audio.js"></script>
+<script src="/theme/assets/tl-core.js"></script><script src="/theme/assets/tl-movie.js"></script><script src="/theme/assets/tl-reel.js"></script><script src="/theme/assets/tl-rig.js"></script>
+<script src="/theme/assets/tl-props.js"></script><script src="/theme/assets/tl-scenes.js"></script>
+<script>window.TL3D_FILES = { 'three-tl.js': '/theme/assets/three-tl.js', 'tl-3d.js': '/theme/assets/tl-3d.js' };</script>
+<script src="/theme/assets/tl-3d-boot.js"></script><script src="/theme/assets/nd-stage.js"></script><script src="/theme/assets/tl-theatre.js"></script>
+<script>var th = TL.theatre.mount(document.getElementById('s'), { movie: TL.storyExample() }); window.UI_READY = true;</script></body></html>

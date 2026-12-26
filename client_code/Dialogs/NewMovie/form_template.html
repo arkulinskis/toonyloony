@@ -2,15 +2,21 @@
   <div class="tl-modal-h"><span class="big" aria-hidden="true">🎬</span><anvil-component type="Label" name="title_label" prop:text="New movie" prop:role='["dlg-title"]'></anvil-component></div>
   <div class="nm-idea"><span>Not sure what to make?</span><anvil-component type="Button" name="idea_button" prop:text="🎲 Give me an idea" prop:role='["btn", "btn-sm"]'></anvil-component></div>
   <label class="ui-field"><span>What's it called?</span><anvil-component type="TextBox" name="name_box"></anvil-component></label>
-  <h3 class="tl-step">1. Pick a shape</h3>
+  <h3 class="tl-step">1. How long is your story?</h3>
+  <div class="nm-plans" role="group" aria-label="How long is your story?">
+    <button type="button" data-plan="one" anvil:name="plan_one" anvil:on-dom:click="self.plan_click"><b>One scene</b><span>Quick! Film right away</span></button>
+    <button type="button" data-plan="three" anvil:name="plan_three" anvil:on-dom:click="self.plan_click"><b>Short story</b><span>A title, 3 scenes, the end</span></button>
+    <button type="button" data-plan="five" anvil:name="plan_five" anvil:on-dom:click="self.plan_click"><b>Big story</b><span>A title, 5 scenes, the end</span></button>
+  </div>
+  <h3 class="tl-step">2. Pick a shape</h3>
   <div class="st-shapes">
     <anvil-component type="RepeatingPanel" name="shapes_panel" prop:item_template="ToonyLoony.Items.ShapePick" prop:role='["contents"]'></anvil-component>
   </div>
-  <h3 class="tl-step">2. Pick a place</h3>
+  <h3 class="tl-step">3. Pick a place</h3>
   <div class="tl-pickgrid">
     <anvil-component type="RepeatingPanel" name="places_panel" prop:item_template="ToonyLoony.Items.Pick" prop:role='["contents"]'></anvil-component>
   </div>
-  <h3 class="tl-step">3. Pick your actors <span class="faint">(up to 4, add more later)</span></h3>
+  <h3 class="tl-step">4. Pick your actors <span class="faint">(up to 4, add more later)</span></h3>
   <div class="tl-pickgrid">
     <anvil-component type="RepeatingPanel" name="cast_panel" prop:item_template="ToonyLoony.Items.Pick" prop:role='["contents"]'></anvil-component>
   </div>

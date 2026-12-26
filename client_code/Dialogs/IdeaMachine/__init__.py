@@ -29,6 +29,8 @@ class IdeaMachine(IdeaMachineTemplate):
         self.cast = cast
         self.scenes = [{"id": s["id"], "name": s["name"], "emoji": s["emoji"]} for s in tl.py_value(tl.TL.SCENES)]
         self.scene_by_id = {s["id"]: s for s in self.scenes}
+        self.how = state.store_get("ideaHow", "story")
+        self._show_how()
         self.locked = set()
         self.today = datetime.date.today().isoformat()
         if state.store_get("ideaDay", "") != self.today:
@@ -40,6 +42,16 @@ class IdeaMachine(IdeaMachineTemplate):
             state.set_control_attr(self._lock(reel), "aria-label", "Lock " + {"who": "who", "where": "where", "want": "wants",
                                                                                "twist": "but"}[reel])
         self._draw(announce=False)
+
+    def _show_how(self):
+        for name, el in (("story", self.how_story), ("one", self.how_one)):
+            el.classes["on"] = name == self.how
+            state.set_attr(el, "aria-pressed", "true" if name == self.how else "false")
+
+    def how_click(self, event):
+        self.how = str(event.currentTarget.getAttribute("data-how"))
+        state.store_set("ideaHow", self.how)
+        self._show_how()
 
     def _lock(self, reel):
         return {"who": self.who_lock, "where": self.where_lock, "want": self.want_lock, "twist": self.twist_lock}[reel]
@@ -133,5 +145,6 @@ class IdeaMachine(IdeaMachineTemplate):
         i = dict(self.idea)
         s = ideas.story(i)
         out = {"name": s["name"], "bg": i["where"], "actors": [i["hero"]["id"], i["sidekick"]["id"]], "props": s["props"],
-               "captions": s["captions"], "want": i["want"], "twist": i["twist"], "day": i.get("day")}
+               "captions": s["captions"], "want": i["want"], "twist": i["twist"], "day": i.get("day"),
+               "scenes": self.how == "story"}
         self.raise_event("x-close-alert", value=out)

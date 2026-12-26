@@ -1,0 +1,87 @@
+<anvil-form layout="ToonyLoony.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap gu">
+      <header class="gu-top">
+        <h1>For grown-ups and teachers</h1>
+        <p class="lp-lead">Three things for a classroom, a club or a rainy Sunday. Children don't need any of this: their whole studio is free and works without an account.</p>
+        <nav class="gu-jump" aria-label="On this page">
+          <button type="button" data-to="gu-starters" anvil:on-dom:click="self.jump_click">Story starters</button>
+          <button type="button" data-to="gu-show" anvil:on-dom:click="self.jump_click">Film show</button>
+          <button type="button" data-to="gu-print" anvil:on-dom:click="self.jump_click">Storyboard sheets</button>
+          <button type="button" data-to="gu-data" anvil:on-dom:click="self.jump_click">What we keep</button>
+        </nav>
+      </header>
+
+      <section class="gu-sec" id="gu-starters">
+        <div class="gu-side"><h2>Story starters</h2>
+          <p>Set a stage in the studio, pick a few goals and hand out one link. Everyone who opens it gets their own copy to finish, in their own browser, without an account or a name. The goals tick themselves off while they work.</p>
+          <p class="small muted">Titles, speech, names, uploads and your own characters stay with you: only premade characters and places travel along.</p></div>
+        <div class="gu-main">
+          <div anvil:name="starters_guest"><p>Story starters live in a free account (16 or older), so you can find your links again.</p>
+            <a class="ui-btn primary" href="#auth/signup">Make a free account</a> <a class="ui-btn ghost" href="#auth">Sign in</a></div>
+          <div anvil:name="starters_member">
+            <div anvil:name="make_part">
+              <label class="ui-field"><span>Which movie sets the stage?</span><anvil-component type="DropDown" name="movie_drop"></anvil-component></label>
+              <p class="gu-q" id="gu-goals">Pick up to 4 goals</p>
+              <div class="t3-chips" role="group" aria-labelledby="gu-goals"><anvil-component type="RepeatingPanel" name="goals_panel" prop:item_template="ToonyLoony.Items.GoalPick" prop:role='["contents"]'></anvil-component></div>
+              <anvil-component type="Button" name="make_button" prop:text="Make the link" prop:role='["btn", "btn-primary"]'></anvil-component>
+            </div>
+            <anvil-component type="Label" name="starters_note" prop:role='["fine-print"]'></anvil-component>
+            <div class="nd-rows gu-rows"><anvil-component type="RepeatingPanel" name="starters_panel" prop:item_template="ToonyLoony.Items.StarterRow" prop:role='["contents"]'></anvil-component></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="gu-sec" id="gu-show">
+        <div class="gu-side"><h2>Film show</h2>
+          <p>Collect the children's .toony files (My toons, More, Save as a file), put them in order and play them on the big screen as one programme, with a title card before each film. Or save the whole show as one video.</p>
+          <p class="small muted">The files are read on this computer only. Nothing is uploaded or saved.</p></div>
+        <div class="gu-main">
+          <div class="ui-row">
+            <anvil-component type="Button" name="files_button" prop:text="Open .toony files" prop:role='["btn", "btn-primary", "ic-upload"]'></anvil-component>
+            <anvil-component type="Button" name="own_button" prop:text="Add one of my movies" prop:role='["btn"]'></anvil-component>
+          </div>
+          <anvil-component type="Label" name="films_note" prop:role='["fine-print"]'></anvil-component>
+          <div class="nd-rows gu-rows"><anvil-component type="RepeatingPanel" name="films_panel" prop:item_template="ToonyLoony.Items.FilmRow" prop:role='["contents"]'></anvil-component></div>
+          <div anvil:name="show_part">
+            <label class="ui-field"><span>Name of the show</span><anvil-component type="TextBox" name="show_name" prop:text="Our film show"></anvil-component></label>
+            <div class="ui-row">
+              <anvil-component type="Button" name="play_button" prop:text="▶ Play the show" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+              <anvil-component type="Button" name="video_button" prop:text="Save as one video" prop:role='["btn", "ic-download"]'></anvil-component>
+            </div>
+          </div>
+          <div anvil:name="player_part" id="gu-player"><anvil-component type="ToonyLoony.Components.Player" name="player"></anvil-component></div>
+        </div>
+      </section>
+
+      <section class="gu-sec" id="gu-print">
+        <div class="gu-side"><h2>Storyboard sheets</h2>
+          <p>Plan on paper first: six frames with a question for each part of a story. Or print a finished movie as a comic strip to hang on the wall.</p></div>
+        <div class="gu-main ui-row">
+          <anvil-component type="Button" name="sheet_button" prop:text="Print an empty sheet" prop:role='["btn", "btn-primary"]'></anvil-component>
+          <anvil-component type="Button" name="movie_sheet_button" prop:text="Print one of my movies" prop:role='["btn"]'></anvil-component>
+        </div>
+      </section>
+
+      <section class="gu-sec" anvil:name="price_part">
+        <div class="gu-side"><h2>Lifetime access</h2></div>
+        <div class="gu-main">
+          <anvil-component type="Label" name="price_label" prop:role='["gu-price"]'></anvil-component>
+          <p>One payment, no subscription. It adds up to 40 story starters and film shows with more than 3 films. Everything children use stays free, and links you already gave out keep working.</p>
+          <anvil-component type="Button" name="offer_button" prop:text="See what's included" prop:role='["btn"]'></anvil-component>
+        </div>
+      </section>
+
+      <section class="gu-sec" id="gu-data">
+        <div class="gu-side"><h2>What we keep</h2></div>
+        <ul class="gu-main gu-list nd-rows">
+          <li><b>Without an account:</b> toons, voices and pictures stay in that browser. We don't receive them.</li>
+          <li><b>When a story starter is opened:</b> we count one opening. No name, no answer sheet, no copy of the child's movie.</li>
+          <li><b>Children can't write to each other:</b> there are no comments, chats or friend lists.</li>
+          <li><b>The microphone</b> is only on while someone presses record.</li>
+          <li><button type="button" class="tl-linkbtn" data-lk-open="overview">Read Privacy &amp; Terms</button></li>
+        </ul>
+      </section>
+    </div>
+  </anvil-block>
+</anvil-form>
