@@ -69,9 +69,29 @@
 
   /* New movie: shape, name, place, up to 4 actors (Dialogs/NewMovie). Resolves with the saved movie and opens the studio. */
   TL.newMovieDialog = function () { return host('new_movie'); };
+
+  /* A new movie of one scene, or a story: a title card, then one scene per part (TL.PLANS), then "The end". The actors stand in
+     every scene with the same ids, so a picked actor stays picked from scene to scene. opts: {plan, mission, prop} */
+  function storyScenes(mv, plan, title) {
+    var beats = TL.PLANS[plan] || TL.PLANS.one, parts = TL.splitMovie(mv), base = parts.scenes[0], out = [];
+    if (beats.length < 2) return mv;
+    beats.forEach(function (b, i) {
+      var s;
+      if (b === 'title') {
+        s = TL.clone(base); s.dur = 4; s.clips = []; s.bubbles = []; s.title = { text: title || mv.name, by: '', style: 'big' };
+        s.actors = s.actors.slice(0, 2);
+      } else { s = TL.clone(base); s.beat = b; s.cut = b === 'start' ? 'iris' : b === 'end' ? 'fade' : 'wipe'; s.dur = 10; }
+      out.push(s);
+    });
+    out.push({ dur: 4, bg: 'c:#1a1d3a', actors: [], clips: [], bubbles: [], cut: 'curtain', title: { text: 'The End', by: '', style: 'end' } });
+    parts.head.plan = plan;
+    return TL.joinMovie(parts.head, out.map(function (s) { return TL.dressScene(s, parts.head); }));
+  }
+  TL.storyScenes = storyScenes;
   /* What Dialogs/NewMovie saves: a movie in the chosen shape with the picked actors spread across its frame.
      ids = character ids (yours or premade p_*). Resolves with the new movie's id. */
-  TL.makeMovie = function (name, bg, ids, format, myChars) {
+  TL.makeMovie = function (name, bg, ids, format, myChars, opts) {
+    opts = opts || {};
     var mv = TL.newMovie(name || 'My cartoon', format); mv.bg = bg || 'b:park';
     var map = TL.charMap((myChars || []).concat(TL.PRESET_LIST)), f = TL.frameOf(mv), n = ids.length;
     ids.forEach(function (id, i) {
@@ -81,7 +101,14 @@
       if (f.w < 700) a.s = 1.15;  // a little smaller in narrow shapes, so a few actors fit side by side
       mv.actors.push(a);
     });
-    mv.thumb = TL.movieThumb(mv, map, 0);
+    if (opts.prop && TL.PRESETS[opts.prop]) {
+      var pc = TL.PRESETS[opts.prop], pa = TL.newActor(pc, f.x + f.w * .85, TL.isAir(pc) ? 180 : Math.round(TL.GROUND + (TL.footY(TL.PRESETS.p_blox) - TL.footY(pc)) * 1.3));
+      if (f.w < 700) pa.s = 1.15;
+      mv.actors.push(pa);
+    }
+    if (opts.mission) mv.mission = opts.mission;
+    mv = storyScenes(mv, opts.plan || 'one', mv.name);
+    mv.thumb = TL.movieThumb(mv, map, 1);
     return TL.store.saveMovie(mv).then(function () { TL.store_flag('movie', true); return mv.id; });
   };
   /* What the Idea machine (Dialogs/IdeaMachine, client_code/ideas.py) films: a 20 s movie with the hero and the sidekick
@@ -118,6 +145,17 @@
     if (TL.builtinAudio('b:s_drumroll')) mv.clips.push({ id: TL.uid('q'), asset: 'b:s_drumroll', kind: 'sound', t: 5.45, vol: .7, rate: 1 });
     if (TL.builtinAudio('b:s_magic')) mv.clips.push({ id: TL.uid('q'), asset: 'b:s_magic', kind: 'sound', t: 15, vol: .7, rate: 1 });
     mv.idea = { want: idea.want == null ? null : idea.want, twist: idea.twist == null ? null : idea.twist, day: idea.day || null };
+    if (idea.scenes) {  // a scene for each part: the wish, the twist, the ending
+      var lines = mv.bubbles, sounds = mv.clips; mv.bubbles = []; mv.clips = [];
+      mv = storyScenes(mv, 'three', mv.name);
+      TL.movieScenes(mv).filter(function (s) { return s.beat; }).forEach(function (s, i) {
+        if (!lines[i]) return;
+        s.bubbles.push(Object.assign({}, lines[i], { t0: .6, t1: 5.5 }));
+        if (sounds[i - 1]) s.clips.push(Object.assign({}, sounds[i - 1], { t: i === 1 ? 0 : .5 }));
+        if (i === 0) s.actors = s.actors.filter(function (a, n) { return n <= people.length; });  // the twist's prop shows up in scene 2
+      });
+      mv.song = { asset: TL.MUSIC[0].id, vol: .2 };
+    }
     mv.thumb = TL.movieThumb(mv, map, 1);
     return TL.store.saveMovie(mv).then(function () { TL.store_flag('movie', true); return mv.id; });
   };
@@ -130,7 +168,8 @@
     data = data || {};
     var src = TL.clone(data.movie || {}), theirs = data.chars || {}, card = data.card || {};
     var dropped = { voices: 0, sounds: 0, pictures: 0 }, copies = {}, mine = [];
-    (src.actors || []).forEach(function (a) {
+    var parts = TL.movieScenes(src);
+    parts.forEach(function (s) { (s.actors || []).forEach(function (a) {
       var ref = a.char;
       if (TL.isPreset(ref) && TL.PRESETS[ref]) return;
       if (copies[ref]) { a.char = copies[ref]; return; }
@@ -140,13 +179,14 @@
       c.id = TL.uid('c'); c.name = String(ch.name || a.name || 'Actor').slice(0, 60); delete c.preset; delete c.thumb;
       try { c.thumb = TL.charThumb(c); } catch (e) { /* drawn later */ }
       copies[ref] = c.id; a.char = c.id; mine.push(c);
-    });
-    src.clips = (src.clips || []).filter(function (c) {
+    }); });
+    parts.forEach(function (s) { s.clips = (s.clips || []).filter(function (c) {
       if (c && typeof c.asset === 'string' && c.asset.indexOf('b:') === 0) return true;
       if (c) { if (c.kind === 'voice') dropped.voices++; else dropped.sounds++; }
       return false;
     });
-    if (typeof src.bg === 'string' && src.bg.indexOf('a_') === 0) { src.bg = 'b:park'; dropped.pictures++; }
+    if (typeof s.bg === 'string' && s.bg.indexOf('a_') === 0) { s.bg = 'b:park'; dropped.pictures++; } });
+    if (src.song && String(src.song.asset).indexOf('b:') !== 0) { delete src.song; dropped.sounds++; }
     var mv = Object.assign(src, {
       id: TL.uid('m'), name: ('Remix of ' + (src.name || 'a cartoon')).slice(0, 60),
       remix_of: { key: String(key || ''), name: String(src.name || '').slice(0, 60), author: String(card.author || '').slice(0, 60) }
@@ -298,7 +338,8 @@
 
   /* ------------------------------------------------------------------ "you" stickers (little achievements) */
   TL.STICKERS = [['char', '🧍', 'Made a character'], ['anim', '🕺', 'Made a move'], ['movie', '🎬', 'Started a movie'], ['take', '🔴', 'Recorded a take'],
-    ['sound', '🔊', 'Added a sound'], ['voice', '🎙️', 'Recorded a voice'], ['three', '🏆', 'Three movies'], ['share', '🍿', 'Shared a movie']];
+    ['sound', '🔊', 'Added a sound'], ['voice', '🎙️', 'Recorded a voice'], ['three', '🏆', 'Three movies'], ['share', '🍿', 'Shared a movie'],
+    ['story', '🎞️', 'Told a story in 3 scenes'], ['mission', '🎯', 'Finished a mission']];
   TL.earned = function (home) {
     var e = {}, ms = home.movies || [], cs = home.chars || [];
     if (cs.length) e.char = 1;
@@ -309,6 +350,8 @@
     if (TL.store_flag('voice')) e.voice = 1;
     if (ms.length >= 3) e.three = 1;
     if (ms.some(function (m) { return m.shared; })) e.share = 1;
+    if (TL.store_flag('story')) e.story = 1;
+    if (TL.store_flag('mission')) e.mission = 1;
     return e;
   };
   TL.store_flag = function (k, set) { var f = UI.store.get('flags', {}); if (set) { f[k] = 1; UI.store.set('flags', f); } return !!f[k]; };

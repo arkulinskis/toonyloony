@@ -12,6 +12,8 @@
      Opening never overwrites anything: uploads always get new ids (TL.store.addAsset), a character or movie whose id
      is already taken gets a new one (TL.uid), and every reference (actor.char, movie.bg, clip.asset) is rewritten.
      Everything is checked before the first thing is saved, so a broken file saves nothing.
+     A movie with several scenes (tl-reel.js) is walked scene by scene; such a file says v: 2, so an older copy of the app
+     asks for a reload instead of opening half of it. Files without extra scenes stay v: 1.
      Members save through TL.store too, so the server's usual limits apply. Loads after tl-core.js. */
 (function () {
   'use strict';
@@ -61,14 +63,17 @@
   function refsOf(movies) {
     var need = {};
     movies.forEach(function (m) {
-      if (isUpload(m.bg)) need[m.bg] = 1;
-      list(m.clips).forEach(function (c) { if (c && isUpload(c.asset)) need[c.asset] = 1; });
+      if (m.song && isUpload(m.song.asset)) need[m.song.asset] = 1;
+      TL.movieScenes(m).forEach(function (s) {
+        if (isUpload(s.bg)) need[s.bg] = 1;
+        list(s.clips).forEach(function (c) { if (c && isUpload(c.asset)) need[c.asset] = 1; });
+      });
     });
     return need;
   }
   function ownChars(movie) {
     var ids = [];
-    list(movie.actors).forEach(function (a) { if (a && a.char && !TL.isPreset(a.char) && ids.indexOf(a.char) < 0) ids.push(a.char); });
+    TL.movieScenes(movie).forEach(function (s) { list(s.actors).forEach(function (a) { if (a && a.char && !TL.isPreset(a.char) && ids.indexOf(a.char) < 0) ids.push(a.char); }); });
     return ids;
   }
   function inSeries(items, fn) {
@@ -117,7 +122,7 @@
             return { id: a.id, kind: a.kind, name: a.name || 'My file', dur: a.dur || 0, mime: a.mime || (a.blob && a.blob.type) || '', data: b64 };
           }, function () { skipped++; return null; });
         }).then(function (assets) {
-          var file = { app: 'toonyloony', v: 1, made: new Date().toISOString(), kind: opts.movie ? 'movie' : 'all',
+          var file = { app: 'toonyloony', v: g.movies.some(function (m) { return list(m.more).length || m.song; }) ? 2 : 1, made: new Date().toISOString(), kind: opts.movie ? 'movie' : 'all',
             chars: g.chars.map(TL.clone), movies: g.movies.map(TL.clone), assets: assets.filter(Boolean) };
           var blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
           var name = opts.movie ? TL.safeName(g.movies[0].name) + '.toony' : 'toonyloony-backup-' + today() + '.toony';
@@ -148,7 +153,7 @@
         var d;
         try { d = JSON.parse(txt); } catch (e) { throw fail(NOT_OURS); }
         if (!d || typeof d !== 'object' || d.app !== 'toonyloony' || typeof d.v !== 'number') throw fail(NOT_OURS);
-        if (d.v > 1) throw fail('This backup comes from a newer ToonyLoony. Reload the page and try again.');
+        if (d.v > 2) throw fail('This backup comes from a newer ToonyLoony. Reload the page and try again.');
         var chars = list(d.chars).filter(function (c) { return c && typeof c === 'object' && typeof c.id === 'string' && Array.isArray(c.bones); });
         var movies = list(d.movies).filter(function (m) { return m && typeof m === 'object' && typeof m.id === 'string' && Array.isArray(m.actors); });
         var assets = [];
@@ -193,12 +198,16 @@
             return inSeries(d.movies, function (m0) {
               var m = TL.clone(m0);
               m.id = freshId(m.id, 'm'); m.name = String(m.name || 'My cartoon').slice(0, 60);
-              list(m.actors).forEach(function (a) { if (a && charMap[a.char]) a.char = charMap[a.char]; });
-              if (isUpload(m.bg)) m.bg = assetMap[m.bg] || 'b:park';
-              m.clips = list(m.clips).filter(function (c) {
-                if (!c || !isUpload(c.asset)) return !!c;
-                if (!assetMap[c.asset]) return false;
-                c.asset = assetMap[c.asset]; return true;
+              if (m.song && isUpload(m.song.asset)) { if (assetMap[m.song.asset]) m.song.asset = assetMap[m.song.asset]; else delete m.song; }
+              TL.movieScenes(m).forEach(function (s) {
+                s.actors = list(s.actors);
+                s.actors.forEach(function (a) { if (a && charMap[a.char]) a.char = charMap[a.char]; });
+                if (isUpload(s.bg)) s.bg = assetMap[s.bg] || 'b:park';
+                s.clips = list(s.clips).filter(function (c) {
+                  if (!c || !isUpload(c.asset)) return !!c;
+                  if (!assetMap[c.asset]) return false;
+                  c.asset = assetMap[c.asset]; return true;
+                });
               });
               return TL.store.saveMovie(m, true).then(function () { out.movies++; }, miss);
             });

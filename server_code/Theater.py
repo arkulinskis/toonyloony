@@ -56,18 +56,15 @@ def watch_get(key):
         return C.fail("This cartoon isn't shared any more.")
     me, owner, data = C.me(), r["owner"], r["data"] or {}
     chars, assets = {}, {}
-    for a in data.get("actors") or []:
-        ref = a.get("char") if isinstance(a, dict) else None
-        if Toons.uid_ok(ref) and ref not in chars:
-            c = app_tables.characters.get(owner=owner, uid=ref)
-            if c is not None:
-                chars[ref] = dict(c["data"] or {}, id=c["uid"], name=c["name"])
-    refs = [data.get("bg")] + [c.get("asset") for c in (data.get("clips") or []) if isinstance(c, dict)]
-    for ref in refs:
-        if Toons.uid_ok(ref) and ref not in assets:
-            x = app_tables.assets.get(owner=owner, uid=ref)
-            if x is not None:
-                assets[ref] = {"id": ref, "kind": x["kind"], "name": x["name"], "key": x["key"], "dur": x["dur"] or 0}
+    char_refs, asset_refs = Toons.refs_of(data)  # from every scene
+    for ref in char_refs:
+        c = app_tables.characters.get(owner=owner, uid=ref)
+        if c is not None:
+            chars[ref] = dict(c["data"] or {}, id=c["uid"], name=c["name"])
+    for ref in asset_refs:
+        x = app_tables.assets.get(owner=owner, uid=ref)
+        if x is not None:
+            assets[ref] = {"id": ref, "kind": x["kind"], "name": x["name"], "key": x["key"], "dur": x["dur"] or 0}
     viewed = anvil.server.session.get("viewed") or []
     if key not in viewed and not (me is not None and owner == me):
         r["views"] = (r["views"] or 0) + 1

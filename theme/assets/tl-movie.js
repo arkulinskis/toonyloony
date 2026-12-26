@@ -218,6 +218,7 @@
       if (b.actor && !h) return;
       drawBubble(ctx, b, h ? h.cx : null, h ? h.y : null, t, fr);
     });
+    if (movie.title && movie.title.text && TL.drawTitle) TL.drawTitle(ctx, movie.title, t, fr, movie.titleCast);
     return hits;
   };
 
@@ -245,7 +246,7 @@
   /* ------------------------------------------------------------------ the player (Watch page, Theater, previews) */
   TL.player = function (host, movie, chars, opts) {
     opts = opts || {};
-    var fmt = TL.formatOf(movie), fr = TL.frameOf(movie), tall = fmt.out[1] >= fmt.out[0];
+    var fmt = TL.formatOf(movie), tall = fmt.out[1] >= fmt.out[0];
     host.innerHTML = '<div class="tl-player tl-fmt-' + fmt.id + (tall ? ' tall' : '') + '"><canvas width="' + fmt.out[0] + '" height="' + fmt.out[1] + '" style="aspect-ratio:' + fmt.out[0] + ' / ' + fmt.out[1] + '" role="img" aria-label="' + UI.esc(movie.name || 'Cartoon') + '"></canvas>' +
       '<div class="big"><span>▶</span></div>' +
       '<div class="bar"><button type="button" data-pp aria-label="Play">▶</button><button type="button" class="ghosty" data-restart aria-label="Start again">⏮</button>' +
@@ -253,10 +254,9 @@
       (TL.r3d && TL.r3d.supported() ? '<button type="button" class="ghosty t3-btn" data-3d aria-pressed="false" title="Show in 3D">3D</button>' : '') +
       '<button type="button" class="ghosty" data-full aria-label="Full screen">⛶</button></div></div>';
     var root = host.firstChild, cv = root.querySelector('canvas'), ctx = cv.getContext('2d'), scrub = root.querySelector('[data-scrub]');
-    var t = opts.start || 0, playing = false, raf = 0, last = 0, mixer = TL.mixer(movie), dur = Math.max(1, movie.dur || TL.movieEnd(movie) || 5), dead = false;
+    var t = opts.start || 0, playing = false, raf = 0, last = 0, reel = TL.reel(movie, chars), mixer = TL.mixer(reel.sound), dur = reel.dur, dead = false;
     function draw() {
-      TL.frameTransform(ctx, fr, cv.width, cv.height);
-      TL.renderFrame(ctx, movie, chars, t, { frame: fr });
+      reel.draw(ctx, cv.width, cv.height, chars, t);
       scrub.value = Math.round(t / dur * 1000);
       root.querySelector('[data-time]').textContent = TL.fmtTime(t) + ' / ' + TL.fmtTime(dur);
       var b3 = root.querySelector('[data-3d]'); if (b3) { var on3 = TL.r3d.on(); b3.setAttribute('aria-pressed', String(on3)); b3.title = on3 ? 'Back to 2D' : 'Show in 3D'; }
@@ -278,6 +278,11 @@
     }
     function pause() { playing = false; root.classList.remove('playing'); root.querySelector('[data-pp]').textContent = '▶'; cancelAnimationFrame(raf); mixer.stop(); }
     function seek(v) { var was = playing; if (was) pause(); t = TL.clamp(v, 0, dur); draw(); if (was) play(); }
+    if (reel.scenes.length > 1) {  // little marks where the scenes begin
+      var marks = document.createElement('div'); marks.className = 'marks'; marks.setAttribute('aria-hidden', 'true');
+      marks.innerHTML = reel.scenes.slice(1).map(function (s) { return '<i style="left:' + (s.t0 / dur * 100).toFixed(2) + '%"></i>'; }).join('');
+      var rail = document.createElement('div'); rail.className = 'rail'; scrub.parentNode.insertBefore(rail, scrub); rail.appendChild(scrub); rail.appendChild(marks);
+    }
     root.addEventListener('click', function (e) {
       if (e.target.closest('[data-pp]') || e.target === cv) { playing ? pause() : play(); }
       else if (e.target.closest('[data-restart]')) seek(0);
@@ -286,9 +291,8 @@
     });
     scrub.addEventListener('input', function () { seek(scrub.value / 1000 * dur); });
     var ready = TL.preloadAudio(movie).then(function () {
-      var imgs = [movie.bg].filter(function (r) { return r && TL.assetIndex[r]; }).map(TL.loadImage);
-      return Promise.all(imgs);
-    }).then(draw);
+      return TL.loadPictures(movie);
+    }).then(function () { if (!dead) draw(); });
     draw();
     return { play: play, pause: pause, seek: seek, ready: ready, destroy: function () { dead = true; pause(); window.removeEventListener('tl3d', on3d); }, time: function () { return t; } };
   };
@@ -297,18 +301,19 @@
   TL.canExport = function () { return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream); };
   /* fmt: the shape to record in (default: the movie's own). look: '2d' | '3d' (default: what the 3D switch says). */
   TL.exportVideo = function (movie, chars, onProgress, cancelled, fmt, look) {
-    var out = TL.formatOf(movie, fmt).out, fr = TL.frameOf(movie, fmt);
+    var out = TL.formatOf(movie, fmt).out, reel = TL.reel(movie, chars), own = TL.formatOf(movie).id;
+    if (fmt === own) fmt = undefined;  // a film show keeps each film's own shape
     var cv = document.createElement('canvas'); cv.width = out[0]; cv.height = out[1];
-    var ctx = cv.getContext('2d'), dur = Math.max(1, movie.dur || TL.movieEnd(movie) || 5);
-    function paint(t) { TL.frameTransform(ctx, fr, cv.width, cv.height); TL.renderFrame(ctx, movie, chars, t, { frame: fr, flat: look === '2d', three: look === '3d' }); }
-    return Promise.all([TL.preloadAudio(movie), look === '2d' || !TL.r3d ? null : TL.r3d.prepare(look === '3d')]).then(function () {
+    var ctx = cv.getContext('2d'), dur = reel.dur;
+    function paint(t) { reel.draw(ctx, cv.width, cv.height, chars, t, { fmt: fmt, flat: look === '2d', three: look === '3d' }); }
+    return Promise.all([TL.preloadAudio(movie), TL.loadPictures(movie), look === '2d' || !TL.r3d ? null : TL.r3d.prepare(look === '3d')]).then(function () {
       var stream = cv.captureStream(30), ac = TL.audioCtx(), dest = ac && ac.createMediaStreamDestination ? ac.createMediaStreamDestination() : null;
       var tracks = stream.getVideoTracks().concat(dest ? dest.stream.getAudioTracks() : []);
       var types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       var type = types.filter(function (x) { return MediaRecorder.isTypeSupported(x); })[0] || '';
       var rec = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type, videoBitsPerSecond: 5e6 } : {}), chunks = [];
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-      var mixer = TL.mixer(movie);
+      var mixer = TL.mixer(reel.sound);
       return new Promise(function (resolve, reject) {
         rec.onstop = function () {
           mixer.stop();

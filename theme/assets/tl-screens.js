@@ -374,6 +374,8 @@
     var tool = 'rec', recRate = UI.store.get('recRate', 1), showPaths = true, hits = [], live = null, moveOff = null;
     var hist = [], future = [], saveT = 0, dirty = false, raf = 0, needs = true, mixer = null, playFrom = 0, playWall = 0, pps = 40;
     var stage, sctx, wrap, holdT = 0, pointer = null, ro = null, dead = false;
+    /* `movie` is the scene on stage. The whole movie is head (name, shape, song, mission...) + scenes (see tl-reel.js). */
+    var head = null, scenes = [], cur = 0, reel = null, editing = null, missionDone = {};
     view.innerHTML = '<div class="st"><div class="ui-skel" style="height:520px"></div></div>';
 
     /* ---------------------------------------------------------------- helpers */
@@ -387,35 +389,51 @@
     function bufLen(c) { var info = assetInfo(c.asset); return c.kind === 'music' ? (c.len || info.dur || 8) : (info.dur || 1) / (c.rate || 1); }
 
     /* ---------------------------------------------------------------- changes, undo, saving */
-    function change(fn) {
-      hist.push(JSON.stringify(movie)); if (hist.length > 80) hist.shift(); future = [];
-      fn(); after();
+    function doc() { return TL.joinMovie(head, scenes); }
+    function snap() { return JSON.stringify({ cur: cur, doc: doc() }); }
+    function keep(s) { hist.push(s || snap()); var n = 0; for (var i = hist.length - 1; i >= 0; i--) { n += hist[i].length; if (n > 4e7 || hist.length - i > 80) { hist = hist.slice(i + 1); break; } } future = []; }
+    function restore(s) {
+      s = JSON.parse(s);
+      var old = scenes, p = TL.splitMovie(s.doc); p.head.name = head.name;  // the name isn't part of undo
+      head = p.head; scenes = p.scenes; cur = Math.min(s.cur, scenes.length - 1); movie = scenes[cur];
+      scenes.forEach(function (x, i) { if (old[i] && JSON.stringify(TL.joinMovie({}, [old[i]])) === JSON.stringify(TL.joinMovie({}, [x]))) x._pic = old[i]._pic; });
+      t = Math.min(t, movie.dur); fixSel();
+      TL.loadPictures(doc()).then(function () { needs = true; }); TL.preloadAudio(doc());
+      after(); drawStrip(); tip();
+      var ti = view.querySelector('[data-title]'); if (ti) ti.value = head.name;
     }
+    function change(fn) { keep(); editing = null; fn(); after(); }
+    /* A slider or a text box changes many times: the state before the first change is what Undo goes back to. */
+    function begin() { if (!editing) editing = snap(); }
+    function commit() { if (editing) { keep(editing); editing = null; } }
     function set(fn) { fn(); dirty = true; scheduleSave(); needs = true; }
-    function after() { dirty = true; needs = true; scheduleSave(); sizeStage(); drawTimeline(); drawPanel(); drawTop(); }
-    function undo() { if (!hist.length || rec) return; future.push(JSON.stringify(movie)); movie = JSON.parse(hist.pop()); fixSel(); after(); UI.toast('Undone'); }
-    function redo() { if (!future.length || rec) return; hist.push(JSON.stringify(movie)); movie = JSON.parse(future.pop()); fixSel(); after(); }
+    function after() { dirty = true; needs = true; movie._pic = null; scheduleSave(); sizeStage(); drawTimeline(); drawPanel(); drawTop(); }
+    function undo() { if (!hist.length || rec) return; stopAll(); future.push(snap()); restore(hist.pop()); UI.toast('Undone'); }
+    function redo() { if (!future.length || rec) return; stopAll(); hist.push(snap()); restore(future.pop()); }
     function fixSel() { if (sel && !actorById(sel)) sel = null; if (item && !findItem()) item = null; }
     function scheduleSave() { var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Saving...'; clearTimeout(saveT); saveT = setTimeout(save, 1300); }
     function save() {
       if (!dirty || !movie) return Promise.resolve();
       dirty = false;
-      movie.thumb = TL.movieThumb(movie, chars, Math.min(movie.dur, Math.max(1, TL.movieEnd(movie) * .4)));
-      return TL.store.saveMovie(movie, true).then(function () { var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Saved ✓'; },
+      var d = doc(), s0 = scenes[0];
+      d.thumb = TL.movieThumb(d, chars, Math.min(s0.dur, Math.max(1, TL.movieEnd(s0) * .4)));
+      if (scenes.filter(function (s) { return s.actors.length; }).length >= 3) TL.store_flag('story', true);
+      drawStrip(); checkMission(d);
+      return TL.store.saveMovie(d, true).then(function () { var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Saved ✓'; },
         function (e) { dirty = true; var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Not saved!'; throw e; });
     }
 
     /* ---------------------------------------------------------------- page skeleton */
     function drawPage() {
       view.innerHTML = '<div class="st"><div class="st-top"><a class="ui-btn ghost sm" href="#home" data-go="home">' + UI.icon('back') + '<span class="lbl">Toons</span></a>' +
-        '<input class="st-title" type="text" data-title maxlength="60" value="' + esc(movie.name) + '" aria-label="Movie name"><span class="st-saved" data-saved>Saved ✓</span><span class="ui-spacer"></span>' +
+        '<input class="st-title" type="text" data-title maxlength="60" value="' + esc(head.name) + '" aria-label="Movie name"><span class="st-saved" data-saved>Saved ✓</span><span class="ui-spacer"></span>' +
         '<button class="ui-btn sm st-shape" data-a="shape" title="Canvas shape" aria-label="Canvas shape" data-shapebtn></button>' +
         '<button class="ui-btn icon" data-undo title="Undo (Ctrl+Z)" aria-label="Undo">' + UI.icon('undo') + '</button><button class="ui-btn icon" data-redo title="Redo" aria-label="Redo">' + UI.icon('redo') + '</button>' +
         '<button class="ui-btn" data-export>' + UI.icon('download') + '<span class="lbl">Video</span></button><button class="ui-btn yellow" data-share>' + UI.icon('share') + '<span class="lbl">Share</span></button></div>' +
-        '<div class="st-main"><div class="st-left"><div class="st-stagewrap" data-wrap><canvas class="st-stage" data-stage></canvas>' +
+        '<div class="st-main"><div class="st-left"><div class="st-strip" data-strip role="group" aria-label="Scenes"></div><div class="st-stagewrap" data-wrap><canvas class="st-stage" data-stage></canvas>' +
         '<div class="st-rec" data-recbadge hidden><i></i>REC <span data-rect></span></div><div class="st-tip" data-tip hidden></div><div class="st-ring" data-ring hidden></div></div>' +
         '<div class="st-transport"><button class="ui-btn icon" data-home title="Back to the start (Home)" aria-label="Back to the start">⏮</button>' +
-        '<button class="ui-btn primary" data-play style="min-width:62px" aria-label="Play">▶</button><span class="st-time" data-time></span><span class="ui-spacer"></span>' +
+        '<button class="ui-btn primary" data-play style="min-width:62px" aria-label="Play this scene">▶</button><button class="ui-btn st-all" data-playall hidden>🎞️ <span class="st-all-t">Whole movie</span></button><span class="st-time" data-time></span><span class="ui-spacer"></span>' +
         '<div class="ui-seg" role="group" aria-label="Tool"><button data-tool="rec">🔴 Record</button><button data-tool="move">✋ Move</button></div>' +
         '<div class="ui-seg" role="group" aria-label="Recording speed"><button data-rate="1">1×</button><button data-rate="0.5" title="Slow-mo: the clock runs at half speed while you record">🐢 ½×</button></div></div>' +
         '<div class="st-tl"><div class="st-tl-scroll" data-tlscroll><div class="st-tl-inner" data-tlinner></div></div></div></div>' +
@@ -424,7 +442,7 @@
       sizeStage();
       ro = window.ResizeObserver ? new ResizeObserver(function () { sizeStage(); drawTimeline(); }) : null;
       if (ro) ro.observe(wrap);
-      wireStage(); drawTop(); drawTimeline(); drawPanel(); tip();
+      wireStage(); drawTop(); drawStrip(); drawTimeline(); drawPanel(); tip();
     }
     function frame() { return TL.frameOf(movie); }
     /* The stage canvas has the movie's shape (TL.FORMATS); a tall shape is capped by the window height and centred. */
@@ -444,6 +462,7 @@
       if (!view.querySelector('[data-time]')) return;
       view.querySelector('[data-time]').textContent = TL.fmtTime(t, true) + ' / ' + TL.fmtTime(movie.dur);
       view.querySelector('[data-play]').textContent = playing ? '⏸' : '▶';
+      var pa = view.querySelector('[data-playall]'); pa.hidden = scenes.length < 2; pa.setAttribute('aria-pressed', String(!!reel)); pa.querySelector('.st-all-t').textContent = reel ? 'Stop' : 'Whole movie'; wrap.classList.toggle('filming', !!reel);
       view.querySelectorAll('[data-tool]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tool') === tool); });
       view.querySelectorAll('[data-rate]').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-rate') === recRate); });
       view.querySelector('[data-undo]').disabled = !hist.length; view.querySelector('[data-redo]').disabled = !future.length;
@@ -452,7 +471,8 @@
     function tip() {
       var el = view.querySelector('[data-tip]'); if (!el) return;
       var anyTake = movie.actors.some(function (a) { return a.takes && a.takes.length; });
-      if (!movie.actors.length) { el.hidden = false; el.textContent = '➕ Add an actor from the Cast tab to start!'; }
+      if (!movie.actors.length && movie.title) el.hidden = true;
+      else if (!movie.actors.length) { el.hidden = false; el.textContent = '➕ Add an actor from the Cast tab to start!'; }
       else if (!anyTake && !rec) { el.hidden = false; el.textContent = tool === 'move' ? '✋ Drag a character to put it in place.' : '👆 Press and HOLD a character, then move it around. Let go to stop recording!'; }
       else el.hidden = true;
     }
@@ -461,6 +481,14 @@
     function loop(now) {
       raf = requestAnimationFrame(loop);
       if (dead || !sctx) return;
+      if (reel) {  // the whole movie: scene after scene, with the cuts
+        var T = playFrom + (now - playWall) / 1000, at = reel.at(T);
+        if (T >= reel.dur) { stopAll(); goScene(scenes.length - 1, movie.dur); UI.toast('🎬 The end! Undo and change anything you like.'); return; }
+        if (at.i !== cur) { cur = at.i; movie = scenes[cur]; markStrip(); }
+        t = at.t; reel.draw(sctx, stage.width, stage.height, chars, T);
+        view.querySelector('[data-time]').textContent = TL.fmtTime(T, true) + ' / ' + TL.fmtTime(reel.dur);
+        return;
+      }
       if (rec) recFrame(now);
       else if (playing) {
         t = playFrom + (now - playWall) / 1000;
@@ -470,6 +498,7 @@
       if (!needs) return;
       needs = false;
       var fr = frame();
+      if (movie.title && movie.title.style === 'end') movie.titleCast = TL.castNames(scenes, chars);
       TL.frameTransform(sctx, fr, stage.width, stage.height);
       var lv = live;
       if (moveOff && sel) { var a = actorById(sel), st = TL.actorAt(a, t); lv = {}; lv[sel] = Object.assign({}, st, { x: st.x + moveOff[0], y: st.y + moveOff[1] }); }
@@ -481,15 +510,131 @@
       var sc = view.querySelector('[data-tlscroll]');
       if (sc && (playing || rec)) { var x = LAB + t * pps; if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft + LAB) sc.scrollLeft = x - LAB - 60; }
     }
-    function seek(v) { var was = playing; if (was) pause(); t = TL.clamp(v, 0, movie.dur); needs = true; movePlayhead(); if (was) play(); }
+    /* The sounds of the scene on stage, with the whole movie's song where it is at that moment. */
+    function sceneSound() {
+      if (!head.song || !head.song.asset) return movie;
+      for (var i = 0, before = 0; i < cur; i++) before += scenes[i].dur;
+      return { clips: movie.clips.concat([TL.songClip(head.song, -before, TL.movieLength(doc()))]), bubbles: movie.bubbles };
+    }
+    function playAll() {
+      if (rec) return;
+      if (reel) { stopAll(); goScene(cur, t); return; }
+      pause(); sel = null; item = null;
+      var d = doc(), from = 0; for (var i = 0; i < cur; i++) from += scenes[i].dur;
+      TL.audioCtx();
+      Promise.all([TL.preloadAudio(d), TL.loadPictures(d)]).then(function () {
+        if (dead || reel) return;
+        reel = TL.reel(d, chars); if (cur === scenes.length - 1) from = 0;
+        playFrom = from; playWall = performance.now(); mixer = TL.mixer(reel.sound); mixer.start(from); drawTop();
+      });
+    }
+    function stopAll() { if (!reel) return; reel = null; if (mixer) mixer.stop(); needs = true; drawTop(); }
+    function seek(v) { stopAll(); var was = playing; if (was) pause(); t = TL.clamp(v, 0, movie.dur); needs = true; movePlayhead(); if (was) play(); }
     function play() {
+      stopAll();
       if (playing || rec) return;
       if (t >= movie.dur - .05) t = 0;
       playing = true; playFrom = t; playWall = performance.now();
-      TL.audioCtx(); mixer = TL.mixer(movie); mixer.start(t);
-      drawTop();
+      TL.audioCtx(); mixer = TL.mixer(sceneSound()); mixer.start(t);
+      TL.preloadAudio(movie); drawTop();
     }
     function pause() { if (!playing) return; playing = false; if (mixer) mixer.stop(); drawTop(); needs = true; }
+
+    /* ---------------------------------------------------------------- scenes: the storyboard strip */
+    function pic(s) {
+      if (!s._pic) {
+        var c = null; try { c = TL.movieCanvas(s.title && s.title.style === 'end' ? Object.assign({}, s, { titleCast: TL.castNames(scenes, chars) }) : s, chars, Math.min(s.dur, Math.max(1, TL.movieEnd(s) * .4)), 160, 90); } catch (e) { console.warn('scene picture', e); }
+        s._pic = c ? c.toDataURL('image/jpeg', .7) : '';
+      }
+      return s._pic;
+    }
+    function sceneName(s, i) { return s.beat && TL.BEATS[s.beat] ? TL.BEATS[s.beat].emoji + ' ' + TL.BEATS[s.beat].name : s.title ? (s.title.style === 'end' ? '🏁 End card' : '🔤 Title') : 'Scene ' + (i + 1); }
+    function drawStrip() {
+      var el = view.querySelector('[data-strip]'); if (!el) return;
+      var x = el.scrollLeft, end = scenes.filter(function (s) { return s.title && s.title.style === 'end'; })[0]; if (end) end._pic = null;
+      el.innerHTML = scenes.map(function (s, i) {
+        var c = TL.CUTS.filter(function (k) { return k[0] === s.cut; })[0];
+        return (i ? '<span class="st-join" aria-hidden="true">' + (c && c[0] !== 'cut' ? c[1] : '') + '</span>' : '') +
+          '<button type="button" class="st-sc" data-scene="' + i + '" aria-label="' + esc(sceneName(s, i)) + ', scene ' + (i + 1) + ' of ' + scenes.length + '"><img alt="" src="' + pic(s) + '"><span class="nm">' + esc(sceneName(s, i)) + '</span><span class="n">' + TL.fmtTime(s.dur) + '</span></button>';
+      }).join('') + '<button type="button" class="st-sc add" data-newscene><i>＋</i><span class="nm">Add a scene</span></button>';
+      el.scrollLeft = x; markStrip();
+    }
+    function markStrip() {
+      var el = view.querySelector('[data-strip]'); if (!el) return;
+      el.querySelectorAll('[data-scene]').forEach(function (b) {
+        var on = +b.getAttribute('data-scene') === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        if (on && (b.offsetLeft < el.scrollLeft || b.offsetLeft + b.offsetWidth > el.scrollLeft + el.clientWidth)) el.scrollLeft = b.offsetLeft - 40;
+      });
+    }
+    function goScene(i, at) {
+      if (rec) return;
+      stopAll(); pause(); commit();
+      cur = TL.clamp(i, 0, scenes.length - 1); movie = scenes[cur]; t = Math.min(at || 0, movie.dur); item = null; fixSel();
+      if (!sel && movie.actors[0]) sel = movie.actors[0].id;
+      needs = true; sizeStage(); markStrip(); drawTop(); drawTimeline(); drawPanel(); tip();
+    }
+    /* kind: 'next' (same place, everyone stands where they ended), 'blank', 'title', 'end' */
+    function addScene(kind) {
+      if (scenes.length >= TL.MAX_SCENES) { UI.toast('That is ' + TL.MAX_SCENES + ' scenes, the most one movie can hold. Start part two!'); return; }
+      stopAll(); pause();
+      change(function () {
+        var s, at = cur + 1, lastEnd = scenes[scenes.length - 1].title && scenes[scenes.length - 1].title.style === 'end';
+        if (kind === 'title') s = { dur: 3, bg: movie.bg, actors: [], clips: [], bubbles: [], cut: cur ? 'wipe' : 'cut', title: { text: 'Meanwhile...', by: '', style: 'big' } };
+        else if (kind === 'end') { s = { dur: 4, bg: 'c:#1a1d3a', actors: [], clips: [], bubbles: [], cut: 'curtain', title: { text: 'The End', by: '', style: 'end' } }; at = scenes.length; }
+        else {
+          s = { dur: 10, bg: movie.bg, depth: movie.depth, fx: movie.fx, look3d: movie.look3d && TL.clone(movie.look3d), actors: [], clips: [], bubbles: [], cut: kind === 'next' ? 'cut' : 'wipe' };
+          if (kind === 'next') s.actors = movie.actors.map(function (a) { var c = TL.clone(a), e = TL.actorAt(a, movie.dur + 1); c.x = e.x; c.y = e.y; c.flip = e.f < 0; c.takes = []; return c; });
+          if (lastEnd && cur === scenes.length - 1) at = scenes.length - 1;  // before the end card
+        }
+        s = TL.dressScene(s, head); scenes.splice(at, 0, s); cur = at; movie = s; t = 0; item = null; fixSel();
+        if (!sel && movie.actors[0]) sel = movie.actors[0].id;
+        tab = kind === 'blank' ? 'scene' : kind === 'next' ? 'actor' : 'story';
+      });
+      drawStrip(); tip();
+      UI.toast({ next: '🎬 New scene! Everyone stands where they ended.', blank: '🏞️ New scene! Pick a place, then add actors.', title: '🔤 Now type your title.', end: '🏁 The end card shows everyone who was in it.' }[kind], 'ok');
+    }
+    function newScene() {
+      var opts = [['next', '🎬', 'What happens next', 'Same place, same actors. They stand where they ended.'], ['blank', '🏞️', 'Somewhere else', 'An empty stage. Pick a new place.'],
+        ['title', '🔤', 'Words on the screen', 'A title, or "Meanwhile..."'], ['end', '🏁', 'The end', 'With the names of everyone who was in it.']];
+      var m = UI.modal('<h2>Add a scene</h2><div class="st-adds">' + opts.map(function (o) { return '<button type="button" data-k="' + o[0] + '"><i aria-hidden="true">' + o[1] + '</i><b>' + o[2] + '</b><span>' + o[3] + '</span></button>'; }).join('') + '</div>');
+      m.el.addEventListener('click', function (e) { var k = e.target.closest('[data-k]'); if (k) { m.close(); addScene(k.getAttribute('data-k')); } });
+    }
+    function moveScene(d) {
+      var to = cur + d; if (to < 0 || to >= scenes.length) return;
+      change(function () { scenes.splice(to, 0, scenes.splice(cur, 1)[0]); cur = to; });
+      drawStrip();
+    }
+    /* Show the cut you picked: the last second of the scene before, into this one. */
+    function peekCut() {
+      if (!cur || movie.cut === 'cut' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var d = doc(), from = -.8, me = TL.reel(d, chars); for (var i = 0; i < cur; i++) from += scenes[i].dur;
+      reel = me; playFrom = from; playWall = performance.now(); mixer = null;
+      setTimeout(function () { if (reel === me) { reel = null; goScene(cur); tab = 'story'; drawPanel(); } }, 1500);
+    }
+    function checkMission(d) {
+      var ms = TL.missionState(d), fresh = ms.filter(function (m) { return m.done && !missionDone[m.id]; });
+      ms.forEach(function (m) { missionDone[m.id] = m.done; });
+      if (!fresh.length) return;
+      if (ms.every(function (m) { return m.done; })) { TL.store_flag('mission', true); UI.toast('🎯 Mission complete! Every goal is ticked.', 'ok'); TL.confetti(); }
+      else UI.toast(fresh[0].emoji + ' Goal ticked: ' + fresh[0].text, 'ok');
+      if (tab === 'story' && !view.querySelector('[data-panel] input:focus')) drawPanel();
+    }
+    function panelStory() {
+      var ms = TL.missionState(doc()), b = movie.beat && TL.BEATS[movie.beat], ti = movie.title, song = head.song && head.song.asset, html = '';
+      if (ms.length) html += '<div class="st-mission"><b>🎯 Your mission</b><ul>' + ms.map(function (m) { return '<li class="' + (m.done ? 'done' : '') + '"><span aria-hidden="true">' + (m.done ? '✅' : m.emoji) + '</span>' + esc(m.text) + (m.done ? '<span class="sr-only"> (done)</span>' : '') + '</li>'; }).join('') + '</ul></div>';
+      html += '<div class="st-item-h"><h3>' + esc(sceneName(movie, cur)) + '</h3><span class="small muted">' + (cur + 1) + ' of ' + scenes.length + '</span></div>';
+      if (b) html += '<p class="st-ask">' + b.ask + '</p>';
+      html += '<div class="ui-row st-scbtns"><button class="ui-btn sm" data-a="sceneleft"' + (cur ? '' : ' disabled') + ' aria-label="Move this scene earlier">⬅ Earlier</button><button class="ui-btn sm" data-a="sceneright"' + (cur < scenes.length - 1 ? '' : ' disabled') + ' aria-label="Move this scene later">Later ➡</button>' +
+        '<button class="ui-btn sm" data-a="scenecopy"' + (scenes.length < TL.MAX_SCENES ? '' : ' disabled') + '>' + UI.icon('copy') + 'Copy</button>' + (scenes.length > 1 ? '<button class="ui-btn sm ghost danger" data-a="scenedel">' + UI.icon('trash') + 'Remove</button>' : '') + '</div>';
+      if (cur) html += '<div class="tl-step">How does it begin?</div>' + chipsFor(TL.CUTS.map(function (c) { return [c[0], c[1] + ' ' + c[2]]; }), movie.cut || 'cut', 'data-cut');
+      html += '<div class="tl-step">Big words</div>' + (ti ? '<label class="ui-field"><span>The words</span><input type="text" data-tt maxlength="60" value="' + esc(ti.text) + '"></label>' +
+        '<label class="ui-field"><span>Small line under it</span><input type="text" data-tby maxlength="60" value="' + esc(ti.by || '') + '" placeholder="A cartoon by the Pizza Team"></label>' +
+        chipsFor(TL.TITLE_STYLES.map(function (s) { return [s[0], s[1] + ' ' + s[2]]; }), ti.style || 'big', 'data-tstyle') + '<button class="ui-btn sm ghost" data-a="deltitle" style="margin-top:8px">Take the words off</button>'
+        : '<button class="ui-btn sm" data-a="addtitle">🔤 Put big words on this scene</button>');
+      html += '<div class="tl-step">Music for the whole movie</div>' + chipsFor([['', '🔇 None']].concat(TL.MUSIC.map(function (m) { return [m.id, m.emoji + ' ' + m.name]; })), song || '', 'data-song') +
+        (song ? '<label class="tl-range" style="margin-top:10px"><span>Volume</span><input type="range" min="0.05" max="1" step="0.05" value="' + (head.song.vol == null ? .3 : head.song.vol) + '" data-songvol><output>' + Math.round((head.song.vol == null ? .3 : head.song.vol) * 100) + '%</output></label>' : '');
+      return html;
+    }
 
     /* ---------------------------------------------------------------- hold to record */
     function stagePt(e) { var r = stage.getBoundingClientRect(), f = frame(); return { x: f.x + (e.clientX - r.left) / r.width * f.w, y: (e.clientY - r.top) / r.height * H, cx: e.clientX - r.left, cy: e.clientY - r.top }; }
@@ -503,7 +648,7 @@
       var st = TL.actorAt(a, t);
       rec = { a: a, t0: t, wall: performance.now(), rate: recRate, anim: (a.rec && a.rec.anim) || 'walk', speed: (a.rec && a.rec.speed) || 1,
         grab: [press.pt.x - st.x, press.pt.y - st.y], pts: [[Math.round(t * 100) / 100, Math.round(st.x), Math.round(st.y), st.f]], f: st.f, last: t };
-      if (recRate === 1) { TL.audioCtx(); mixer = TL.mixer(movie); mixer.start(t); }
+      if (recRate === 1) { TL.audioCtx(); mixer = TL.mixer(sceneSound()); mixer.start(t); }
       wrap.classList.add('recording'); view.querySelector('[data-recbadge]').hidden = false; tip();
       if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
     }
@@ -529,8 +674,8 @@
       var pts = r.pts, t1 = pts[pts.length - 1][0];
       if (t1 - r.t0 < .15) { t = r.t0; needs = true; drawTimeline(); tip(); return; }
       if (r.a.face !== 'right' && r.a.face !== 'left') TL.faceFromMotion(pts, pts[0][3]);
-      var take = { id: TL.uid('k'), t0: pts[0][0], t1: t1, anim: r.anim, speed: r.speed, pts: pts };
-      hist.push(JSON.stringify(movie)); future = [];
+      var take = { id: TL.uid('k'), t0: pts[0][0], t1: t1, anim: r.anim, speed: r.speed, pts: TL.thinPath(pts) };
+      keep();
       TL.insertTake(r.a, take);
       if (t1 + .5 > movie.dur) movie.dur = Math.min(TL.MAX_DUR, Math.ceil(t1 + 1));
       after(); tip();
@@ -546,6 +691,7 @@
       stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       stage.addEventListener('pointerdown', function (e) {
         if (e.button && e.button !== 0) return;
+        if (reel) { e.preventDefault(); stopAll(); goScene(cur, t); return; }
         var p = stagePt(e); pointer = p;
         var h = hitAt(p);
         if (!h) { sel = null; item = null; if (tab === 'actor') drawPanel(); drawTimeline(); needs = true; return; }
@@ -670,9 +816,9 @@
     function drawPanel() {
       var p = view.querySelector('[data-panel]'); if (!p) return;
       if (tab === 'item' && !findItem()) tab = 'actor';
-      var tabs = [['actor', '🎭 Actor'], ['cast', '➕ Cast'], ['scene', '🏞️ Scene'], ['sounds', '🔊 Sounds'], ['bubbles', '💬 Bubbles'], ['look3d', '🧊 3D']];
+      var tabs = [['actor', '🎭 Actor'], ['cast', '➕ Cast'], ['scene', '🏞️ Scene'], ['story', '🎞️ Story'], ['sounds', '🔊 Sounds'], ['bubbles', '💬 Bubbles'], ['look3d', '🧊 3D']];
       var html = '<div class="st-tabs">' + tabs.map(function (x) { return '<button class="tl-chip' + (x[0] === tab ? ' on' : '') + '" data-tab="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
-      html += ({ actor: panelActor, cast: panelCast, scene: panelScene, sounds: panelSounds, bubbles: panelBubbles, item: panelItem, look3d: panel3d }[tab] || panelActor)();
+      html += ({ actor: panelActor, cast: panelCast, scene: panelScene, story: panelStory, sounds: panelSounds, bubbles: panelBubbles, item: panelItem, look3d: panel3d }[tab] || panelActor)();
       p.innerHTML = html;
       p.querySelectorAll('[data-bgcv]').forEach(function (b) { b.replaceWith(TL.bgThumb(b.getAttribute('data-bgcv'), 192, 108)); });
     }
@@ -721,7 +867,7 @@
         mine.map(function (x) { return '<button type="button" class="tl-pick wide' + (movie.bg === x.id ? ' on' : '') + '" data-bg="' + esc(x.id) + '"><img alt="" src="' + esc(x.url) + '">' + esc(x.name) + '</button>'; }).join('') +
         TL.COLOR_BGS.map(function (c) { return '<button type="button" class="tl-pick wide' + (movie.bg === c[0] ? ' on' : '') + '" data-bg="' + c[0] + '"><canvas data-bgcv="' + c[0] + '"></canvas>' + esc(c[1]) + '</button>'; }).join('') + '</div>' +
         '<button class="ui-btn sm" data-a="uploadbg" style="margin-top:10px">' + UI.icon('upload') + 'Use my own picture</button>' +
-        '<div class="tl-step">Movie</div><label class="tl-range"><span>Length</span><input type="range" min="5" max="' + TL.MAX_DUR + '" step="1" value="' + movie.dur + '" data-dur><output>' + TL.fmtTime(movie.dur) + '</output></label>' +
+        '<div class="tl-step">This scene</div><label class="tl-range"><span>Length</span><input type="range" min="5" max="' + TL.MAX_DUR + '" step="1" value="' + movie.dur + '" data-dur><output>' + TL.fmtTime(movie.dur) + '</output></label>' +
         '<label class="ui-check" style="margin-top:10px"><input type="checkbox" data-depth' + (movie.depth !== false ? ' checked' : '') + '> Characters lower on the screen stand in front</label>' +
         '<label class="ui-check" style="margin-top:8px"><input type="checkbox" data-paths' + (showPaths ? ' checked' : '') + '> Show the picked actor\'s path</label>';
     }
@@ -803,6 +949,7 @@
         html = '<div class="st-item-h"><h3>💬 Bubble</h3></div><textarea data-btext maxlength="140" rows="3">' + esc(it.text) + '</textarea>' +
           '<div class="tl-step">Style</div>' + chipsFor([['say', '💬 Say'], ['think', '💭 Think'], ['shout', '📢 Shout']], it.style || 'say', 'data-bstyle') +
           '<div class="tl-step">Who says it?</div><select data-bactor><option value="">Nobody: a caption at the bottom</option>' + movie.actors.map(function (x) { return '<option value="' + x.id + '"' + (x.id === it.actor ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+          (it.actor && it.style !== 'think' ? '<div class="tl-step">🗣️ Toony talk</div><p class="small muted st-talk-note">They say it out loud in a silly voice. No microphone needed!</p>' + chipsFor([['', '🤐 Quiet']].concat(TL.TALK.map(function (v) { return [v[0], v[1] + ' ' + v[2]]; })), it.talk || '', 'data-talk') : '') +
           '<label class="tl-range" style="margin-top:12px"><span>Shows for</span><input type="range" min="0.5" max="12" step="0.25" value="' + (it.t1 - it.t0) + '" data-blen><output>' + (it.t1 - it.t0).toFixed(1) + 's</output></label>' +
           '<div class="ui-row" style="margin-top:16px"><button class="ui-btn danger" data-a="delitem">' + UI.icon('trash') + 'Delete bubble</button></div>';
       }
@@ -812,14 +959,19 @@
     /* ---------------------------------------------------------------- canvas shape */
     function setFormat(id) {
       if (TL.formatOf(movie).id === id) return;
-      var from = frame(), to = TL.frameOf(Object.assign({}, movie, { format: id }));
-      change(function () { if (id === 'wide') delete movie.format; else movie.format = id; movie.fx = Math.round(from.x + from.w / 2); });
+      stopAll();
+      var from = frame(), to = TL.frameOf(Object.assign({}, movie, { format: id })), froms = scenes.map(function (s) { return TL.frameOf(s); });
+      change(function () {
+        if (id === 'wide') delete head.format; else head.format = id;
+        scenes.forEach(function (s, i) { TL.dressScene(s, head); s.fx = Math.round(froms[i].x + froms[i].w / 2); s._pic = null; });
+      });
+      drawStrip();
       sizeStage(); drawTimeline();
       var fmt = TL.formatOf(movie);
       to = frame();
-      if (TL.actorsOutside(movie, to) && to.w < from.w) {
+      if (to.w < from.w && scenes.some(function (s) { return TL.actorsOutside(s, TL.frameOf(s)); })) {
         UI.confirm({ title: 'Squeeze everyone into the ' + fmt.name + '?', text: 'Some actors stand or walk outside the new frame. Squeeze their places and paths so everyone fits (Undo puts it back), or keep them and slide the camera instead.', ok: 'Squeeze them in', cancel: 'Keep as is' })
-          .then(function (yes) { if (yes) { change(function () { TL.remapActors(movie, from, to); }); UI.toast('Everyone fits in the ' + fmt.name + ' now.', 'ok'); } });
+          .then(function (yes) { if (yes) { change(function () { scenes.forEach(function (s, i) { TL.remapActors(s, froms[i], TL.frameOf(s)); s._pic = null; }); }); drawStrip(); UI.toast('Everyone fits in the ' + fmt.name + ' now.', 'ok'); } });
       } else UI.toast(fmt.emoji + ' ' + fmt.name + ' ' + fmt.ratio + ': made for ' + fmt.use + '.', 'ok');
     }
 
@@ -869,13 +1021,20 @@
       var b = e.target.closest('button, [data-pickactor]'); if (!b || !movie) return;
       var g = function (n) { return b.getAttribute(n); };
       if (b.hasAttribute('data-play')) { playing ? pause() : play(); return; }
+      if (b.hasAttribute('data-playall')) { playAll(); return; }
+      if (reel) { stopAll(); if (!b.hasAttribute('data-scene')) goScene(cur, t); }
+      if (b.hasAttribute('data-scene')) { goScene(+g('data-scene')); return; }
+      if (b.hasAttribute('data-newscene')) { newScene(b); return; }
+      if (b.hasAttribute('data-cut')) { change(function () { movie.cut = g('data-cut'); }); drawStrip(); peekCut(); return; }
+      if (b.hasAttribute('data-tstyle')) { change(function () { movie.title.style = g('data-tstyle'); }); return; }
+      if (b.hasAttribute('data-song')) { var sg = g('data-song'); change(function () { if (sg) head.song = { asset: sg, vol: head.song ? head.song.vol : .3 }; else delete head.song; }); if (sg) { TL.getBuffer(sg); TL.preview(sg, { vol: .5 }); } else TL.stopPreview(); return; }
       if (b.hasAttribute('data-home')) { seek(0); return; }
       if (b.hasAttribute('data-undo')) { undo(); return; }
       if (b.hasAttribute('data-redo')) { redo(); return; }
       if (b.hasAttribute('data-tool')) { tool = g('data-tool'); drawTop(); tip(); return; }
       if (b.hasAttribute('data-rate')) { recRate = +g('data-rate'); UI.store.set('recRate', recRate); drawTop(); if (tab === 'actor') drawPanel(); UI.toast(recRate === 1 ? 'Normal speed recording' : '🐢 Slow-mo: the clock runs at half speed while you record, so fast scenes are easier.'); return; }
-      if (b.hasAttribute('data-export')) { pause(); save().then(function () { TL.exportDialog(movie, chars); }); return; }
-      if (b.hasAttribute('data-share')) { pause(); save().then(function () { TL.shareDialog(movie.id, TL.guest() ? null : share.shared ? share : null); }); return; }
+      if (b.hasAttribute('data-export')) { pause(); save().then(function () { TL.exportDialog(doc(), chars); }); return; }
+      if (b.hasAttribute('data-share')) { pause(); save().then(function () { TL.shareDialog(head.id, TL.guest() ? null : share.shared ? share : null); }); return; }
       if (b.hasAttribute('data-tab')) { tab = g('data-tab'); if (tab !== 'item') item = null; drawPanel(); drawTimeline(); return; }
       if (b.hasAttribute('data-pickactor')) { sel = g('data-pickactor'); item = null; tab = 'actor'; drawPanel(); drawTimeline(); needs = true; return; }
       if (b.hasAttribute('data-pickitem')) { var pi = g('data-pickitem').split(':'); item = { type: pi[0], id: pi[1] }; var f0 = findItem(); if (f0) seek((f0.t0 != null ? f0.t0 : f0.t) + .1); tab = 'item'; drawPanel(); drawTimeline(); return; }
@@ -893,9 +1052,20 @@
       if (b.hasAttribute('data-face') && a) { set(function () { a.face = g('data-face'); if (a.face === 'left') a.flip = true; if (a.face === 'right') a.flip = false; }); drawPanel(); return; }
       if (b.hasAttribute('data-takeanim') && it) { change(function () { it.anim = g('data-takeanim'); }); return; }
       if (b.hasAttribute('data-takespeed') && it) { change(function () { it.speed = +g('data-takespeed'); }); return; }
+      if (b.hasAttribute('data-talk') && it) {
+        var tk = g('data-talk');
+        change(function () { if (tk) { it.talk = tk; it.t1 = Math.max(it.t1, Math.round((it.t0 + TL.talkLen(tk, it.text) + .3) * 20) / 20); if (it.t1 > movie.dur) movie.dur = Math.min(TL.MAX_DUR, Math.ceil(it.t1)); } else delete it.talk; });
+        if (tk) TL.preview(TL.talkRef(tk, it.text), { vol: .85 }); else TL.stopPreview();
+        return;
+      }
       if (b.hasAttribute('data-bstyle') && it) { change(function () { it.style = g('data-bstyle'); }); return; }
       if (b.hasAttribute('data-fx') && it) { var fx = TL.VOICE_FX.filter(function (x) { return x[0] === g('data-fx'); })[0]; change(function () { it.rate = fx[3]; it.fx = fx[4] || ''; }); TL.preview(it.asset, { rate: fx[3], fx: fx[4] }); return; }
       var act = g('data-a'); if (!act) return;
+      if (act === 'sceneleft' || act === 'sceneright') { moveScene(act === 'sceneleft' ? -1 : 1); return; }
+      if (act === 'scenecopy') { change(function () { var c = TL.dressScene(TL.clone(TL.joinMovie({}, [movie])), head); scenes.splice(cur + 1, 0, c); cur++; movie = c; }); drawStrip(); UI.toast('Copied. Now change what happens!', 'ok'); return; }
+      if (act === 'scenedel') { change(function () { scenes.splice(cur, 1); cur = Math.max(0, cur - 1); movie = scenes[cur]; t = 0; fixSel(); }); drawStrip(); tip(); UI.toast('Scene removed. Undo ↩ brings it back.'); return; }
+      if (act === 'addtitle') { change(function () { movie.title = { text: cur === 0 ? head.name : 'Meanwhile...', by: '', style: 'big' }; }); return; }
+      if (act === 'deltitle') { change(function () { delete movie.title; }); return; }
       if (act === '3don') { TL.r3d.set(true); drawPanel(); needs = true; return; }
       if (act === '3dreset') { change(function () { delete movie.look3d; }); return; }
       if (act === 'shape') { item = null; tab = 'scene'; drawPanel(); drawTimeline(); var sh = view.querySelector('#st-shape'); if (sh && sh.scrollIntoView) sh.scrollIntoView({ block: 'nearest' }); var on = view.querySelector('[data-format].on'); if (on) on.focus(); }
@@ -919,7 +1089,7 @@
       else if (act === 'moves' && a) save().then(function () { UI.go('animate', a.char); });
       else if (act === 'mine' && a) {
         var c = TL.copyChar(TL.PRESETS[a.char]); c.thumb = TL.charThumb(c);
-        TL.store.saveChar(c).then(function () { chars[c.id] = c; myChars.unshift(c); change(function () { a.char = c.id; }); UI.toast(c.name + ' is in your cast now. Change their looks or moves any time!', 'ok'); });
+        TL.store.saveChar(c).then(function () { chars[c.id] = c; myChars.unshift(c); change(function () { var old = a.char; scenes.forEach(function (s) { s.actors.forEach(function (x) { if (x.char === old) x.char = c.id; }); s._pic = null; }); }); UI.toast(c.name + ' is in your cast now. Change their looks or moves any time!', 'ok'); });
       }
       else if (act === 'voice') recordVoice(a && a.id);
       else if (act === 'say') { tab = 'bubbles'; addBubble('say'); }
@@ -929,13 +1099,17 @@
     });
     view.addEventListener('input', function (e) {
       var el = e.target, a = sel && actorById(sel), it = findItem();
-      if (el.matches('[data-title]')) { set(function () { movie.name = el.value.trim() || 'My cartoon'; }); }
+      if (el.matches('[data-title]')) { set(function () { head.name = el.value.trim() || 'My cartoon'; scenes.forEach(function (s) { s.name = head.name; }); }); return; }
+      if (el.matches('[data-size],[data-camera],[data-dur],[data-vol],[data-len],[data-btext],[data-3d],[data-blen],[data-tt],[data-tby],[data-songvol]')) begin();
+      if (el.matches('[data-tt]') && movie.title) { set(function () { movie.title.text = el.value.slice(0, 60); }); }
+      else if (el.matches('[data-tby]') && movie.title) { set(function () { movie.title.by = el.value.slice(0, 60); }); }
+      else if (el.matches('[data-songvol]') && head.song) { set(function () { head.song.vol = +el.value; }); el.nextElementSibling.textContent = Math.round(el.value * 100) + '%'; }
       else if (el.matches('[data-size]') && a) { set(function () { a.s = +el.value; }); el.nextElementSibling.textContent = Math.round(el.value * 100) + '%'; }
       else if (el.matches('[data-camera]')) { set(function () { movie.fx = +el.value; }); el.nextElementSibling.textContent = movie.fx < 600 ? '⬅️' : movie.fx > 680 ? '➡️' : '⏺️'; }
       else if (el.matches('[data-dur]')) { set(function () { movie.dur = +el.value; }); el.nextElementSibling.textContent = TL.fmtTime(movie.dur); t = Math.min(t, movie.dur); drawTimeline(); drawTop(); }
       else if (el.matches('[data-vol]') && it) { set(function () { it.vol = +el.value; }); el.nextElementSibling.textContent = Math.round(el.value * 100) + '%'; }
       else if (el.matches('[data-len]') && it) { set(function () { it.len = +el.value; }); el.nextElementSibling.textContent = el.value + 's'; drawTimeline(); }
-      else if (el.matches('[data-btext]') && it) { set(function () { it.text = el.value.slice(0, 140); }); }
+      else if (el.matches('[data-btext]') && it) { set(function () { it.text = el.value.slice(0, 140); if (it.talk) it.t1 = Math.max(it.t1, Math.round((it.t0 + TL.talkLen(it.talk, it.text) + .3) * 20) / 20); }); }
       else if (el.matches('[data-3d]')) { var k3 = el.getAttribute('data-3d'); set(function () { movie.look3d = movie.look3d || {}; movie.look3d[k3] = +el.value; }); el.nextElementSibling.textContent = say3d(k3, +el.value); }
       else if (el.matches('[data-blen]') && it) { set(function () { it.t1 = it.t0 + +el.value; }); el.nextElementSibling.textContent = (+el.value).toFixed(1) + 's'; drawTimeline(); }
     });
@@ -947,7 +1121,7 @@
       else if (el.matches('[data-3don]')) { TL.r3d.set(el.checked); drawPanel(); needs = true; }
       else if (el.matches('[data-clipactor]') && it) change(function () { it.actor = el.value || null; });
       else if (el.matches('[data-bactor]') && it) change(function () { it.actor = el.value || null; });
-      else if (el.matches('[data-btext],[data-size],[data-dur],[data-vol],[data-len],[data-blen],[data-camera],[data-3d]')) { hist.push(JSON.stringify(movie)); drawTimeline(); drawTop(); }
+      else if (el.matches('[data-btext],[data-size],[data-dur],[data-vol],[data-len],[data-blen],[data-camera],[data-3d],[data-tt],[data-tby],[data-songvol]')) { commit(); movie._pic = null; if (el.matches('[data-btext]')) TL.preloadAudio(movie); drawTimeline(); drawTop(); }
     });
     function onKey(e) {
       if (!movie || e.target.matches('input, textarea, select') || document.querySelector('.ui-modal-wrap')) return;
@@ -961,7 +1135,8 @@
     }
     document.addEventListener('keydown', onKey);
     window.TL_STUDIO = {  // for tests: hold-to-record without a mouse
-      state: function () { return { t: t, movie: movie, sel: sel, rec: !!rec, hits: hits, frame: movie ? frame() : null }; },
+      doc: function () { return doc(); }, go: function (i) { goScene(i); }, add: function (k) { addScene(k); }, all: playAll,
+      state: function () { return { t: t, scene: cur, scenes: scenes.length, all: !!reel, movie: movie, sel: sel, rec: !!rec, hits: hits, frame: movie ? frame() : null }; },
       setFormat: function (id) { setFormat(id); },
       seek: seek
     };
@@ -969,14 +1144,16 @@
     /* ---------------------------------------------------------------- load */
     var ready = Promise.all([TL.store.getMovie(ctx.args[0]), TL.store.chars(), TL.store.assets().catch(function () { return []; })]).then(function (r) {
       if (!r[0]) { view.innerHTML = '<div class="ui-wrap"><div class="ui-empty">' + UI.icon('film') + '<h3>Movie not found</h3><p>It may have been deleted, or it\'s saved on another device.</p><a class="ui-btn" href="#home" data-go="home">Back to my toons</a></div></div>'; return; }
-      movie = r[0].movie; share = { shared: !!r[0].shared, share_key: r[0].share_key };
-      movie.actors = movie.actors || []; movie.clips = movie.clips || []; movie.bubbles = movie.bubbles || []; movie.dur = movie.dur || 20;
+      share = { shared: !!r[0].shared, share_key: r[0].share_key };
+      if (!r[0].movie.dur) r[0].movie.dur = 20;
+      var parts = TL.splitMovie(r[0].movie); head = parts.head; scenes = parts.scenes; cur = 0; movie = scenes[0];
+      if (scenes.length > 1 && movie.title && !TL.movieEnd(movie)) { cur = 1; movie = scenes[1]; }  // past the title card, to the first real scene
+      TL.missionState(doc()).forEach(function (m) { missionDone[m.id] = m.done; });
       myChars = r[1]; chars = TL.charMap(myChars); assets = r[2];
       if (movie.actors[0]) sel = movie.actors[0].id;
       drawPage(); wireTimeline();
       raf = requestAnimationFrame(loop);
-      var bg = movie.bg && TL.assetIndex[movie.bg] ? TL.loadImage(movie.bg) : Promise.resolve();
-      return Promise.all([bg, TL.preloadAudio(movie)]).then(function () { needs = true; drawTimeline(); });
+      return Promise.all([TL.loadPictures(doc()), TL.preloadAudio(doc())]).then(function () { needs = true; scenes.forEach(function (s) { if (TL.assetIndex[s.bg]) s._pic = null; }); drawStrip(); drawTimeline(); });
     });
     return { ready: ready, destroy: function () {
       dead = true; cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(saveT); document.removeEventListener('keydown', onKey); window.removeEventListener('tl3d', on3d);

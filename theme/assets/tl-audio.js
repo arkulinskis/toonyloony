@@ -178,13 +178,62 @@
   TL.MUSIC = MUSIC.map(function (m) { return { id: 'b:m_' + m[0], name: m[1], emoji: m[2], bpm: m[3], dur: 64 * 60 / m[3] / 4, kind: 'music', render: m[4] }; });
   TL.builtinAudio = function (id) { return TL.SOUNDS.concat(TL.MUSIC).filter(function (s) { return s.id === id; })[0] || null; };
 
+
+  /* ------------------------------------------------------------------ Toony talk: a typed line in a made-up cartoon voice
+     Every letter becomes a tiny blip through two mouth-shaped filters, so a line sounds like somebody talking without real
+     words. Made here in the browser: nothing typed is sent anywhere, it moves the mouth, and it is in the saved video.
+     It behaves like a sound with the id 'talk:<voice>:<text>'. */
+  TL.TALK = [['kid', '🧒', 'Kid', { f: 245, k: 1.12, s: .074, type: 'sawtooth' }], ['squeaky', '🐭', 'Squeaky', { f: 430, k: 1.42, s: .062, type: 'triangle' }],
+    ['deep', '🐻', 'Deep', { f: 104, k: .82, s: .092, type: 'sawtooth' }], ['robot', '🤖', 'Robot', { f: 150, k: 1, s: .078, type: 'square', flat: 1 }],
+    ['alien', '👽', 'Alien', { f: 300, k: 1.25, s: .08, type: 'sawtooth', wob: 1 }]];
+  var VOWEL = { a: [800, 1250], e: [520, 1900], i: [320, 2400], o: [500, 900], u: [350, 800], y: [330, 2100] };
+  TL.talkRef = function (voice, text) { return 'talk:' + voice + ':' + String(text || '').slice(0, 140); };
+  function talkPlan(ref) {
+    var m = /^talk:(\w+):([\s\S]*)$/.exec(ref) || [0, 'kid', ''], v = (TL.TALK.filter(function (x) { return x[0] === m[1]; })[0] || TL.TALK[0])[3];
+    var txt = m[2].normalize ? m[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '') : m[2], t = .03, steps = [], n = 0;
+    txt.toLowerCase().split('').forEach(function (c, i) {
+      if (/[a-z0-9]/.test(c) || c.charCodeAt(0) > 191) {
+        var code = c.charCodeAt(0), vow = VOWEL[c] || (n % 2 ? [450 + (code * 37) % 260, 1000 + (code * 91) % 1200] : null);
+        steps.push({ t: t, len: v.s * (VOWEL[c] ? 1.15 : .8), f: vow || [260 + (code * 29) % 120, 1300 + (code * 53) % 900], loud: vow ? 1 : .55, hiss: /[sfzxhckt]/.test(c), n: n++, code: code });
+        t += v.s * (VOWEL[c] ? 1.15 : .8);
+      } else if (/[.!?;:]/.test(c)) t += .2; else if (c === ',') t += .13; else if (c === ' ') t += v.s * .55; else t += .02;
+    });
+    return { v: v, steps: steps, dur: Math.max(.3, t + .1), ask: /\?\s*$/.test(txt), loud: /!\s*$/.test(txt) };
+  }
+  TL.talkLen = function (voice, text) { return talkPlan(TL.talkRef(voice, text)).dur; };
+  function renderTalk(ref) {
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return Promise.resolve(null);
+    var p = talkPlan(ref), v = p.v, ctx = new OAC(1, Math.ceil(SR * p.dur), SR), out = ctx.createGain(); out.gain.value = p.loud ? 1 : .85; out.connect(ctx.destination);
+    var o = ctx.createOscillator(), g = ctx.createGain(), total = Math.max(1, p.steps.length - 1); o.type = v.type; g.gain.value = 0; o.connect(g);
+    var fs = [[1, 7], [.7, 9]].map(function (x) { var f = ctx.createBiquadFilter(), y = ctx.createGain(); f.type = 'bandpass'; f.Q.value = x[1] * .6; y.gain.value = x[0] * 1.7; g.connect(f); f.connect(y); y.connect(out); return f; });
+    var dry = ctx.createGain(); dry.gain.value = .1; g.connect(dry); dry.connect(out);
+    if (v.wob) { var l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 9; lg.gain.value = v.f * .09; l.connect(lg); lg.connect(o.frequency); l.start(); }
+    o.frequency.value = v.f;
+    p.steps.forEach(function (s) {
+      var u = s.n / total, tune = v.flat ? 1 : (1.08 - .16 * u) * (1 + (((s.code * 7 + s.n * 3) % 9) - 4) * .022) * (p.ask && u > .72 ? 1 + (u - .72) * 1.5 : 1) * (p.loud ? 1.1 : 1);
+      o.frequency.setTargetAtTime(v.f * tune, s.t, .012);
+      fs[0].frequency.setTargetAtTime(s.f[0] * v.k, s.t, .009); fs[1].frequency.setTargetAtTime(s.f[1] * v.k, s.t, .009);
+      g.gain.setTargetAtTime(s.loud, s.t, .006); g.gain.setTargetAtTime(.12, s.t + s.len * .72, .01);
+      if (s.hiss) noise(ctx, out, { t: s.t, dur: s.len * .7, vol: .1, type: 'highpass', f: 3200, a: .004 });
+    });
+    g.gain.setTargetAtTime(0, p.dur - .1, .015);
+    o.start(); return ctx.startRendering();
+  }
+  /* Everything a scene plays: its clips, plus the bubbles that talk. */
+  TL.soundsOf = function (movie) {
+    var talk = (movie.bubbles || []).filter(function (b) { return b && b.talk && b.text; });
+    if (!talk.length) return movie.clips || [];
+    return (movie.clips || []).concat(talk.map(function (b) { return { id: 'talk_' + b.id, asset: TL.talkRef(b.talk, b.text), kind: 'talk', t: b.t0, vol: .8, rate: 1, actor: b.actor }; }));
+  };
+
   /* ------------------------------------------------------------------ getting AudioBuffers */
   var bufs = {};
   TL.getBuffer = function (ref) {
     if (!ref) return Promise.resolve(null);
     if (bufs[ref]) return bufs[ref];
     var b = TL.builtinAudio(ref), p;
-    if (b) {
+    if (/^talk:/.test(ref)) p = renderTalk(ref);
+    else if (b) {
       var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!OAC) return Promise.resolve(null);
       var dur = b.kind === 'music' ? b.dur : b.dur + .15, ctx = new OAC(1, Math.ceil(SR * dur), SR), out = ctx.createGain();
@@ -261,7 +310,9 @@
   /* ------------------------------------------------------------------ the movie mixer
      m = TL.mixer(movie); m.start(fromSec[, {extraDest, mute}]); m.stop(). Buffers must be loaded first (TL.preloadAudio). */
   TL.preloadAudio = function (movie) {
-    var refs = {}; (movie.clips || []).forEach(function (c) { refs[c.asset] = 1; });
+    var refs = {};
+    (TL.movieScenes ? TL.movieScenes(movie) : [movie]).forEach(function (s) { TL.soundsOf(s).forEach(function (c) { refs[c.asset] = 1; }); });
+    if (movie.song && movie.song.asset) refs[movie.song.asset] = 1;
     return Promise.all(Object.keys(refs).map(TL.getBuffer));
   };
   TL.mixer = function (movie) {
@@ -273,13 +324,15 @@
         master = ac.createGain(); master.gain.value = opts.mute ? 0 : .95; master.connect(ac.destination);
         if (opts.extraDest) master.connect(opts.extraDest);
         var now = ac.currentTime + .03;
-        (movie.clips || []).forEach(function (c) {
+        TL.soundsOf(movie).forEach(function (c) {
           if (c.muted) return;
           var p = bufs[c.asset]; if (!p) return;
           p.then(function (buf) {
             if (!buf || !master) return;
             var len = TL.clipLen(c, buf), end = c.t + len, rate = c.rate || 1;
             var tNow = from + Math.max(0, ac.currentTime - now);  // the movie time right now (a buffer may arrive late)
+            var cut = c.end != null && c.end < end;  // a sound stops where its scene stops
+            if (cut) end = c.end;
             if (end <= tNow) return;
             var s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
             var g = ac.createGain(); g.gain.value = c.vol == null ? (c.kind === 'music' ? .55 : 1) : c.vol;
@@ -287,6 +340,7 @@
             var when, off;
             if (c.t >= tNow) { when = now + (c.t - from); off = 0; } else { when = Math.max(now, ac.currentTime); off = tNow - c.t; }
             if (c.kind === 'music') { s.loop = true; s.start(when, (off * rate) % buf.duration); s.stop(when + (end - Math.max(tNow, c.t))); }
+            else if (cut) s.start(when, off * rate, Math.max(.01, (end - Math.max(tNow, c.t)) * rate));
             else { s.start(when, off * rate); }
             nodes.push(s);
           });
@@ -313,6 +367,11 @@
     });
     (movie.bubbles || []).forEach(function (b) {
       if (b.actor !== actorId || t < b.t0 || t > b.t1 || b.style === 'think') return;
+      if (b.talk) {
+        var q = bufs[TL.talkRef(b.talk, b.text)], tb = q && q._buf;
+        if (tb) { var te = TL.envelope(tb), tv = te[Math.floor((t - b.t0) * 30)] || 0; m = Math.max(m, tv > .1 ? Math.min(1, tv * 1.25) : 0); return; }
+        if (q && !q._hooked) { q._hooked = true; q.then(function (x) { q._buf = x; }); }
+      }
       m = Math.max(m, .55 + .45 * Math.sin(t * 22));
     });
     return m;

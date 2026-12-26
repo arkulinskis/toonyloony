@@ -99,7 +99,8 @@
 
   function charSummary(d) { return { id: d.id, name: d.name, thumb: d.thumb || null, anims: (d.anims || []).length, starter: d.starter || '', custom: !!d.custom, updated: d.updated || null }; }
   function movieSummary(d) {
-    return { id: d.id, name: d.name, thumb: d.thumb || null, dur: d.dur || 0, actors: (d.actors || []).length, clips: (d.clips || []).length, takes: (d.actors || []).reduce(function (n, a) { return n + (a.takes || []).length; }, 0),
+    var all = TL.movieScenes(d), sum = function (fn) { return all.reduce(function (n, s) { return n + fn(s); }, 0); };
+    return { id: d.id, name: d.name, thumb: d.thumb || null, dur: all.length > 1 ? TL.movieLength(d) : d.dur || 0, scenes: all.length, actors: Math.max.apply(null, all.map(function (s) { return (s.actors || []).length; })), clips: sum(function (s) { return (s.clips || []).length; }), takes: sum(function (s) { return (s.actors || []).reduce(function (n, a) { return n + (a.takes || []).length; }, 0); }),
       format: d.format || 'wide', shared: false, share_key: null, featured: false, views: 0, updated: d.updated || null };
   }
   function newest(a, b) { return String(b.updated || '').localeCompare(String(a.updated || '')); }

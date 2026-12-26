@@ -224,6 +224,63 @@ db_schema:
     indexes: []
     server: full
     title: Feedback
+  lifetime_purchases:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: user
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 220
+      name: email
+      type: string
+    - admin_ui:
+        order: 2
+        width: 110
+      name: status
+      type: string
+    - admin_ui:
+        order: 3
+        width: 90
+      name: amount
+      type: number
+    - admin_ui:
+        order: 4
+        width: 70
+      name: currency
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: session
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: payment_intent
+      type: string
+    - admin_ui:
+        order: 7
+        width: 180
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 8
+        width: 180
+      name: updated
+      type: datetime
+    - admin_ui:
+        order: 9
+        width: 220
+      name: note
+      type: string
+    indexes: []
+    server: full
+    title: Lifetime purchases
   movies:
     client: none
     columns:
@@ -399,6 +456,8 @@ metadata:
 name: ToonyLoony
 native_deps:
   head_html: |
+    <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
+    <script defer src="_/theme/nd-stage.js?v=001b9dac4b"></script>
     <script src="_/theme/legal-kit.js?v=adc1e558b0"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/toonyloony.json and run seo.py, not here) -->
     <link rel="canonical" href="https://toonyloony.com/">
@@ -456,19 +515,20 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="ptkszwg" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=ff9c627a2c">
-    <link rel="stylesheet" href="_/theme/app.css?v=91556b8a2b">
+    <link rel="stylesheet" href="_/theme/app.css?v=42fe9791dc">
     <script src="_/theme/app-kit.js?v=656a4a9c99"></script>
     <script src="_/theme/tl-kit.js?v=09d8ad47f4"></script>
-    <script src="_/theme/tl-audio.js?v=4d6fb1a5a3"></script>
-    <script src="_/theme/tl-core.js?v=ed41e682e5"></script>
-    <script src="_/theme/tl-backup.js?v=e03f767eb3"></script>
-    <script src="_/theme/tl-movie.js?v=9a66538d4b"></script>
+    <script src="_/theme/tl-audio.js?v=0c104141d4"></script>
+    <script src="_/theme/tl-core.js?v=a0ef83bf5f"></script>
+    <script src="_/theme/tl-backup.js?v=bb0c097a64"></script>
+    <script src="_/theme/tl-movie.js?v=0a54e4e594"></script>
+    <script src="_/theme/tl-reel.js?v=f0f9d9599a"></script>
     <script src="_/theme/tl-rig.js?v=c3f5b9420f"></script>
     <script src="_/theme/tl-props.js?v=933452083c"></script>
     <script src="_/theme/tl-scenes.js?v=5309d9dacc"></script>
-    <script src="_/theme/tl-ui.js?v=4877328f72"></script>
+    <script src="_/theme/tl-ui.js?v=d5db76f848"></script>
     <script src="_/theme/tl-show.js?v=9e4033eb92"></script>
-    <script src="_/theme/tl-screens.js?v=36ee1cc522"></script>
+    <script src="_/theme/tl-screens.js?v=e0e04559c7"></script>
     <script>window.TL3D_FILES = { 'three-tl.js': '_/theme/three-tl.js?v=d29ee5f6b0', 'tl-3d.js': '_/theme/tl-3d.js?v=cbb16c0592' };</script>
     <script src="_/theme/tl-3d-boot.js?v=f50d3c8d9c"></script>
 package_name: ToonyLoony

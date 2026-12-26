@@ -17,8 +17,9 @@ from . import DemoData
 UID = re.compile(r"^[a-z]_[a-z0-9]{6,32}$")
 THUMB = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 MAX_CHARS, MAX_MOVIES = 80, 80
-MAX_CHAR_BYTES, MAX_MOVIE_BYTES = 400000, 1500000
-MAX_DUR = 180
+MAX_CHAR_BYTES, MAX_MOVIE_BYTES = 400000, 3000000
+MAX_DUR = 1500      # all scenes together
+MAX_SCENES = 12     # the browser's TL.MAX_SCENES
 
 
 def uid_ok(v):
@@ -44,11 +45,50 @@ def char_summary(r):
             "starter": d.get("starter") or "", "custom": bool(d.get("custom")), "updated": C.iso(r["updated"])}
 
 
+def scenes_of(d):
+    """Every scene of a movie: the first is the document itself, the others are in d["more"] (tl-reel.js)."""
+    if not isinstance(d, dict):
+        return []
+    more = d.get("more")
+    return [d] + [s for s in (more if isinstance(more, list) else []) if isinstance(s, dict)]
+
+
+def _items(s, key):
+    v = s.get(key)
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def length_of(d):
+    """Seconds, all scenes together."""
+    total = 0.0
+    for s in scenes_of(d):
+        try:
+            total += max(0.0, float(s.get("dur") or 0))
+        except (TypeError, ValueError):
+            pass
+    return round(min(total, MAX_DUR), 1)
+
+
+def refs_of(d):
+    """(character ids, upload ids) a movie uses in any of its scenes."""
+    chars, assets = [], []
+    for s in scenes_of(d):
+        chars += [a.get("char") for a in _items(s, "actors")]
+        assets += [s.get("bg")] + [c.get("asset") for c in _items(s, "clips")]
+    song = d.get("song") if isinstance(d, dict) else None
+    if isinstance(song, dict):
+        assets.append(song.get("asset"))
+    return ([c for c in dict.fromkeys(c for c in chars if isinstance(c, str)) if uid_ok(c)],
+            [a for a in dict.fromkeys(a for a in assets if isinstance(a, str)) if uid_ok(a)])
+
+
 def movie_summary(r):
     d = r["data"] or {}
+    scenes = scenes_of(d)
     return {"id": r["uid"], "name": r["name"], "thumb": r["thumb"], "dur": r["dur"] or 0,
-            "actors": len(d.get("actors") or []), "clips": len(d.get("clips") or []),
-            "takes": sum(len(a.get("takes") or []) for a in (d.get("actors") or []) if isinstance(a, dict)),
+            "scenes": len(scenes), "actors": max([len(_items(s, "actors")) for s in scenes] or [0]),
+            "clips": sum(len(_items(s, "clips")) for s in scenes),
+            "takes": sum(len(a.get("takes") or []) for s in scenes for a in _items(s, "actors")),
             "shared": bool(r["shared"]), "share_key": r["share_key"] if r["shared"] else None,
             "featured": bool(r["featured"]), "views": r["views"] or 0, "updated": C.iso(r["updated"]),
             "format": shape_of(d)}
@@ -151,14 +191,12 @@ def movie_get(uid):
 @anvil.server.callable(require_user=True)
 def movie_save(doc):
     me = C.require_user()
+    if len(scenes_of(doc)) > MAX_SCENES:
+        return C.fail("A movie can have %d scenes. Take one out, then it saves." % MAX_SCENES)
     row, err = _save(app_tables.movies, me, doc, MAX_MOVIE_BYTES, MAX_MOVIES, "movie")
     if err:
         return err
-    try:
-        dur = max(0.0, min(float((row["data"] or {}).get("dur") or 0), MAX_DUR))
-    except (TypeError, ValueError):
-        dur = 0.0
-    row["dur"] = round(dur, 1)
+    row["dur"] = length_of(row["data"] or {})
     return C.ok(id=row["uid"], updated=C.iso(row["updated"]))
 
 
