@@ -170,19 +170,23 @@
 
   /* ------------------------------------------------------------------ TL.store: the same calls for guests and members */
   TL.assetIndex = {};
+  TL.flush = function () {  // an editor that is being left still has its last change: lists wait for it, or they'd show the version before
+    var f = TL.editorSave;
+    return Promise.resolve(f ? f() : null).catch(function () { return null; });  // the editor itself says so when saving fails
+  };
   function indexAssets(list) { list.forEach(function (a) { TL.assetIndex[a.id] = a; }); return list; }
   function cutReady(chars) { return (TL.loadPaper ? TL.loadPaper(chars) : Promise.resolve()).then(function () { return chars; }); }  // paper characters: their picture first
   TL.store = {
-    home: function () {
+    home: function () { return TL.flush().then(function () {
       if (TL.guest()) return Promise.all([local.all('char'), local.all('movie')]).then(function (r) {
         return { chars: r[0].map(charSummary).sort(newest), movies: r[1].map(movieSummary).sort(newest), local: true };
       });
       return UI.api('toons_home');
-    },
-    chars: function () {
+    }); },
+    chars: function () { return TL.flush().then(function () {
       if (TL.guest()) return local.all('char').then(function (l) { return cutReady(l.sort(newest)); });
       return UI.api('chars_full').then(function (r) { return cutReady(r.chars); });
-    },
+    }); },
     getChar: function (id) {
       if (TL.isPreset(id)) return Promise.resolve(TL.clone(TL.PRESETS[id]));
       if (TL.guest()) return local.get('char', id).then(function (c) { return cutReady([c]).then(function () { return c; }); });

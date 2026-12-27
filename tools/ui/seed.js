@@ -38,7 +38,16 @@
     const square = await movie('Beach Square', 'b:beach', 'square');
     const story = Object.assign(TL.storyExample(), { id: TL.uid('m'), name: 'The Last Slice' });
     story.thumb = TL.movieThumb(story, {}, null); await TL.store.saveMovie(story);
-    window.SEED = { home: '#home', studio: '#studio/' + story.id, reel: reel, wide: wide, square: square, char: ch.id };
+    // a class with two children, one film handed in and a premiere, so the teacher's and the families' pages can be looked at
+    const room = (await UI.api('class_open', 'Room 12', 'A film of three scenes about something that gets lost.', 14, '')).room;
+    const mia = await UI.api('class_join', room.code, 'Mia'), otter = await UI.api('class_join', room.code, 'Blue Otter');
+    const packed = await TL.room.pack(story.id, { voices: false, pictures: false });
+    await UI.upload('class_hand_in', packed.blob, mia.who, packed.thumb);
+    await UI.api('class_child', room.key, otter.who.uid, { group: '1' });
+    const now = (await UI.api('class_get', room.key)).room;
+    const show = await UI.api('premiere_make', room.key, 'Our film premiere', 'Friday 14:00, popcorn included', [now.films[0].id], 7, false);
+    TL.room.keep({ who: mia.who, name: 'Mia', room: 'Room 12', pairs: {} });
+    window.SEED = { class: '#class/' + room.key, premiere: '#premiere/' + show.premiere.key, home: '#home', studio: '#studio/' + story.id, reel: reel, wide: wide, square: square, char: ch.id };
     return window.SEED;
   } catch (e) {
     return { error: String(e && e.message || e) };

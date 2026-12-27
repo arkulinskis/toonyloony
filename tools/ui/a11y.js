@@ -9,8 +9,8 @@
    Resolves to {ok, log}. Keep log lines ASCII (the Windows console). */
 (async function () {
   /*AXE*/
-  const PUBLIC = ['#landing', '#auth', '#auth/signup', '#home', '#cast', '#library', '#library/bg', '#theater', '#watch/demo-race'];
-  const MEMBER = ['#home', '#cast', '#library/voice', '#grownups', '#profile'];
+  const PUBLIC = ['#landing', '#auth', '#auth/signup', '#home', '#cast', '#library', '#library/bg', '#theater', '#watch/demo-race', '#lesson', '#lesson/fr', '#school-privacy', '#school-privacy/fr', '#join', '#paper'];
+  const MEMBER = ['#home', '#cast', '#library/voice', '#grownups', '#profile', '#classes'];
   const log = [], bad = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function until(fn, what, ms) {
@@ -109,6 +109,14 @@
     $$('.anvil-role-btn-block button').find((b) => /Create account/.test(b.textContent)).click();
     await until(() => location.hash === '#home' && window.UI_READY, 'signed in', 30000);
     for (const h of MEMBER) await scan(h);
+    // a class with a film, a child's class page and an open premiere
+    const UI = window.UI, TL = window.TL, room = (await UI.api('class_open', 'Room 12', 'A film in three scenes.', 14, '')).room, kid = await UI.api('class_join', room.code, 'Mia');
+    const p = await TL.room.pack(await TL.makeMovie('Park Day', 'b:park', ['p_blox', 'p_biscuit'], 'wide', []), { voices: false, pictures: false });
+    await UI.upload('class_hand_in', p.blob, kid.who, p.thumb);
+    const film = (await UI.api('class_get', room.key)).room.films[0];
+    const show = await UI.api('premiere_make', room.key, 'Our film premiere', 'Friday 14:00', [film.id], 7, false);
+    TL.room.keep({ who: kid.who, name: 'Mia', room: 'Room 12', pairs: {} });
+    for (const h of ['#class/' + room.key, '#myclass', '#premiere/' + show.premiere.key]) await scan(h);
     log.push(bad.length ? 'PROBLEMS: ' + bad.join(' | ') : 'PASSED');
     return { ok: !bad.length, log: log };
   } catch (e) {

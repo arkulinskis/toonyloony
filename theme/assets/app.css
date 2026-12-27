@@ -1404,3 +1404,5 @@ anvil-dropzone { display: contents; }
 .anvil-modal-footer button:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; }
 .cl-facts li :is(.anvil-label, .anvil-component, .label-text, p) { margin: 0; padding: 0; min-height: 0; }
 .cl-screen .big { top: 62%; }
+.st-duo .ui-btn.ghost { background: transparent; border-color: transparent; color: #1a1d3a; }
+@media (pointer: coarse) and (min-width: 721px) { .st-transport .ui-seg button { min-height: 40px; min-width: 44px; } }

@@ -137,14 +137,18 @@
     else ['start', 'problem', 'tries', 'peak', 'end', ''].forEach(function (k, n) {
       var b = TL.BEATS[k]; cells.push('<div class="c"><div class="p"></div><b>' + (n + 1) + '. ' + esc(fr ? BEATS_FR[k][0] : b ? b.name : 'One more idea') + '</b><p>' + esc(fr ? BEATS_FR[k][1] : b ? b.ask : 'A title? A silly twist?') + '</p><i></i><i></i></div>');
     });
-    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc(movie ? movie.name + ' storyboard' : 'Storyboard sheet') + '</title><style>@page{margin:12mm}body{font:13px/1.35 Nunito,Arial,sans-serif;color:#1a1d3a;margin:0}h1{font:400 26px "Lilita One",Arial,sans-serif;margin:0 0 4px}.n{display:flex;gap:24px;margin:0 0 14px}.n span{flex:1;border-bottom:1.5px solid #1a1d3a;padding-top:14px}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}.c{break-inside:avoid}.p{aspect-ratio:16/9;border:2px solid #1a1d3a;border-radius:8px;overflow:hidden;margin-bottom:6px;display:grid;place-items:center}.p img{max-width:100%;max-height:100%;display:block}.c p{margin:2px 0}.c i{display:block;border-bottom:1px solid #8a90b5;height:22px}</style></head><body><h1>' +
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc(movie ? movie.name + ' storyboard' : 'Storyboard sheet') + '</title><style>@page{margin:12mm}body{font:13px/1.35 Nunito,Arial,sans-serif;color:#1a1d3a;margin:0}h1{font:400 26px "Lilita One",Arial,sans-serif;margin:0 0 4px}.n{display:flex;gap:24px;margin:0 0 14px}.n span{flex:1;border-bottom:1.5px solid #1a1d3a;padding-top:14px}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}.c{break-inside:avoid}.p{aspect-ratio:16/9;border:2px solid #1a1d3a;border-radius:8px;overflow:hidden;margin-bottom:6px;display:grid;place-items:center}.p img{max-width:100%;max-height:100%;display:block}.c p{margin:2px 0}.c i{display:block;border-bottom:1px solid #8a90b5;height:22px}' + (movie ? '' : '@page{size:A4}.g{gap:10px 20px}.p{aspect-ratio:auto;height:52mm;margin-bottom:4px}.c i{height:19px}') + '</style></head><body><h1>' +
       esc(movie ? movie.name : fr ? 'Mon plan de dessin animé' : 'My cartoon plan') + '</h1>' + (movie ? '' : '<div class="n"><span>' + (fr ? 'Quel est le titre ?' : 'What is it called?') + '</span><span>' + (fr ? 'Qui joue dedans ?' : 'Who is in it?') + '</span></div>') + '<div class="g">' + cells.join('') + '</div></body></html>';
   };
+  var FONTS = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"][href*="fonts.css"]'), function (l) { return '<link rel="stylesheet" href="' + l.href + '">'; }).join('');
   TL.printHtml = function (html, title) {
     var old = document.getElementById('tl-print'); if (old) old.remove();
     var f = document.createElement('iframe'); f.id = 'tl-print'; f.title = title || 'A page to print'; f.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-10px';
-    f.srcdoc = html;
-    f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { UI.toast ? UI.toast('Printing didn\'t start. Try again.') : console.warn(e); } };
+    f.srcdoc = html.replace('</head>', FONTS + '</head>');
+    f.onload = function () {
+      var d = f.contentDocument, fonts = d && d.fonts ? Promise.all(['16px "Lilita One"', '16px Nunito'].map(function (x) { return d.fonts.load(x); })).catch(function () { return null; }) : Promise.resolve();
+      fonts.then(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { UI.toast ? UI.toast('Printing didn\'t start. Try again.') : console.warn(e); } });
+    };
     document.body.appendChild(f);
     return f;
   };

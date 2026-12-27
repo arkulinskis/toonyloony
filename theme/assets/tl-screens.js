@@ -145,7 +145,7 @@
       draw(); raf = requestAnimationFrame(tick);
     });
     function away() { if (document.hidden && dirty && ch) save().catch(function () {}); }
-    document.addEventListener('visibilitychange', away);
+    document.addEventListener('visibilitychange', away); TL.editorSave = save;
     return { ready: ready, destroy: function () { document.removeEventListener('visibilitychange', away); cancelAnimationFrame(raf); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
   });
 })();
@@ -389,7 +389,7 @@
       view.querySelector('[data-saved]').textContent = 'Saved ✓';
     });
     function away() { if (document.hidden && dirty && ch) save().catch(function () {}); }
-    document.addEventListener('visibilitychange', away);
+    document.addEventListener('visibilitychange', away); TL.editorSave = save;
     return { ready: ready, destroy: function () { document.removeEventListener('visibilitychange', away); if (help) help.destroy(); cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
   });
 })();
@@ -1234,7 +1234,7 @@
     }
     document.addEventListener('keydown', onKey);
     function away() { if (document.hidden && dirty && movie) save().catch(function () {}); }  // a tablet that is put down or a tab that closes
-    document.addEventListener('visibilitychange', away);
+    document.addEventListener('visibilitychange', away); TL.editorSave = save;
     window.TL_STUDIO = {  // for tests: hold-to-record without a mouse
       doc: function () { return doc(); }, go: function (i) { goScene(i); }, add: function (k) { addScene(k); }, all: playAll,
       state: function () { return { t: t, scene: cur, scenes: scenes.length, all: !!reel, movie: movie, sel: sel, rec: !!rec, hits: hits, frame: movie ? frame() : null }; },
