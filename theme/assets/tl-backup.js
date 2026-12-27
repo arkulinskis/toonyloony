@@ -185,7 +185,9 @@
           }
           var assetMap = {}, charMap = {};
           // 1. uploads (each gets a new id from the store)
-          return (opts.same ? TL.store.assets() : Promise.resolve([])).then(function (have) { return inSeries(d.assets, function (a) {
+          return (opts.same ? TL.store.assets() : Promise.resolve([])).then(function (have) {
+            have.forEach(function (h) { assetMap[h.id] = h.id; });  // what is still here keeps its place in the film
+            return inSeries(d.assets, function (a) {
             if (have.some(function (h) { return h.id === a.id; })) { assetMap[a.id] = a.id; return; }
             return TL.store.addAsset(a.blob, { kind: a.kind, name: a.name, dur: a.dur, id: opts.same ? a.id : null }).then(function (saved) {
               assetMap[a.id] = saved.id; out[a.kind]++;

@@ -26,6 +26,7 @@ class Join(JoinTemplate):
         state.set_control_attr(self.name_box, "autocomplete", "off")
         if args:
             self.code_box.text = str(args[0])[:12]
+            window.history.replaceState(None, "", "#join")  # the code doesn't stay in the address or the history
 
     @handle("", "show")
     def form_show(self, **event_args):

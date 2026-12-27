@@ -245,7 +245,8 @@ def send_film(movie_id, room, fn, *args):
     if p.left.pictures:
         left.append(state.plural(int(p.left.pictures), "own picture"))
     if left:
-        state.toast("%s stay on this device. Everything else goes along." % " and ".join(left))
+        one = int(p.left.voices or 0) + int(p.left.pictures or 0) == 1
+        state.toast("%s %s on this device. Everything else goes along." % (" and ".join(left), "stays" if one else "stay"))
     media = anvil.js.to_media(p.blob)
     return state.call(fn, media, *[p.thumb if a == "THUMB" else a for a in args])
 

@@ -16,6 +16,10 @@ class Player(PlayerTemplate):
         self.ctl = tl.TL.player(self.dom_nodes["host"], movie, chars, tl.js_value({}))
         return self.ctl.ready
 
+    def play(self):
+        if self.ctl is not None:
+            self.ctl.play()
+
     def stop(self):
         if self.ctl is not None:
             self.ctl.destroy()

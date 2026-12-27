@@ -22,6 +22,7 @@ class Landing(LandingTemplate):
         d = self.dom_nodes
         tl.TL.show.hero(d["before"], d["after"], d["slider"], d["ba"])
         tl.TL.show.steps(d["step0"], d["step1"], d["step2"])
+        tl.TL.paperDemo(d["paper"], d["paper_btn"])
 
     @handle("apart_button", "click")
     def apart_button_click(self, **event_args):

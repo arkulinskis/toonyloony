@@ -16,7 +16,7 @@ class MakePremiere(MakePremiereTemplate):
         self.days_drop.items = [("1 day", 1), ("3 days", 3), ("7 days", 7)]
         self.days_drop.selected_value = 3
         self.films_label.text = "%s: %s" % (state.plural(len(films), "film"), ", ".join(f["title"] for f in films))
-        self.voices_label.visible = any(f["voices"] or f["pictures"] for f in films)
+        self.dom_nodes["voices_li"].hidden = not any(f["voices"] or f["pictures"] for f in films)
 
     @handle("cancel_button", "click")
     def cancel_button_click(self, **event_args):

@@ -56,7 +56,7 @@ class ClassRoom(ClassRoomTemplate):
         ids = set(f["id"] for f in films)
         self.picked = set(i for i in self.picked if i in ids)
         self.films_panel.items = [dict(f, view="teacher", picked=f["id"] in self.picked) for f in films]
-        self.films_note.text = ("%s. The class box holds %s of %d MB." % (state.plural(len(films), "film"), round(room["used"] / 1e6, 1), room["max"] // 1000000)
+        self.films_note.text = ("%s. The class box holds %s of %d MB." % (state.plural(len(films), "film"), max(0.1, round(room["used"] / 1e6, 1)) if room["used"] else 0, room["max"] // 1000000)
                                 if films else "Films appear here by themselves when children hand them in.")
         self.zip_button.visible = bool(films)
         self.pairs_label.visible = bool(room["pairs"])

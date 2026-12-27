@@ -3,14 +3,29 @@
     <div class="ui-wrap gu">
       <header class="gu-top">
         <h1>For grown-ups and teachers</h1>
-        <p class="lp-lead">Three things for a classroom, a club or a rainy Sunday. Children don't need any of this: their whole studio is free and works without an account.</p>
+        <p class="lp-lead">For a classroom, a club or a rainy Sunday. Children don't need any of this: their whole studio is free and works without an account.</p>
         <nav class="gu-jump" aria-label="On this page">
+          <button type="button" data-to="gu-class" anvil:on-dom:click="self.jump_click">Classes</button>
           <button type="button" data-to="gu-starters" anvil:on-dom:click="self.jump_click">Story starters</button>
           <button type="button" data-to="gu-show" anvil:on-dom:click="self.jump_click">Film show</button>
-          <button type="button" data-to="gu-print" anvil:on-dom:click="self.jump_click">Storyboard sheets</button>
+          <button type="button" data-to="gu-print" anvil:on-dom:click="self.jump_click">To print</button>
           <button type="button" data-to="gu-data" anvil:on-dom:click="self.jump_click">What we keep</button>
         </nav>
       </header>
+
+      <section class="gu-sec" id="gu-class">
+        <div class="gu-side"><h2>Classes without accounts</h2>
+          <p>Show a code on the board. Children come in with a first name or an animal name, work alone, in pairs or in groups, and hand in their film.</p>
+          <p>You see who handed in what, download everything in one go and put on a premiere for the families. On the day you choose, the class is erased.</p></div>
+        <div class="gu-main">
+          <div class="ui-row"><a class="ui-btn yellow lg" anvil:dom-node="class_link" href="#classes">Open a class</a></div>
+          <p class="small muted" anvil:dom-node="class_note"></p>
+          <nav class="cl-next" aria-label="For your lesson">
+            <a href="#lesson"><b>Lesson in four parts</b><span>45 minutes each, with a marking sheet. English and French</span></a>
+            <a href="#school-privacy"><b>School privacy page</b><span>What is stored, for how long, who sees it. English and French</span></a>
+          </nav>
+        </div>
+      </section>
 
       <section class="gu-sec" id="gu-starters">
         <div class="gu-side"><h2>Story starters</h2>
@@ -55,10 +70,11 @@
       </section>
 
       <section class="gu-sec" id="gu-print">
-        <div class="gu-side"><h2>Storyboard sheets</h2>
-          <p>Plan on paper first: six frames with a question for each part of a story. Or print a finished movie as a comic strip to hang on the wall.</p></div>
+        <div class="gu-side"><h2>To print</h2>
+          <p>Plan on paper first: six frames with a question for each part of a story. Or print a finished movie as a comic strip to hang on the wall. The story cards help children who freeze: one who, one where, one that goes wrong.</p></div>
         <div class="gu-main ui-row">
           <anvil-component type="Button" name="sheet_button" prop:text="Print an empty sheet" prop:role='["btn", "btn-primary"]'></anvil-component>
+          <anvil-component type="Button" name="cards_button" prop:text="Print the story cards" prop:role='["btn"]'></anvil-component>
           <anvil-component type="Button" name="movie_sheet_button" prop:text="Print one of my movies" prop:role='["btn"]'></anvil-component>
         </div>
       </section>
@@ -72,12 +88,22 @@
         </div>
       </section>
 
+      <section class="gu-sec" id="gu-pack" anvil:name="pack_part">
+        <div class="gu-side"><h2>Class pack</h2></div>
+        <div class="gu-main">
+          <anvil-component type="Label" name="pack_label" prop:role='["gu-price"]'></anvil-component>
+          <anvil-component type="Label" name="pack_text"></anvil-component>
+          <anvil-component type="Button" name="pack_button" prop:text="Get the class pack" prop:role='["btn", "btn-primary"]'></anvil-component>
+        </div>
+      </section>
+
       <section class="gu-sec" id="gu-data">
         <div class="gu-side"><h2>What we keep</h2></div>
         <ul class="gu-main gu-list nd-rows">
           <li><b>Without an account:</b> toons, voices and pictures stay in that browser. We don't receive them.</li>
+          <li><b>In a class:</b> a first name, the group and the films that were handed in, until the day the teacher picked. <a href="#school-privacy">Every detail is here.</a></li>
           <li><b>When a story starter is opened:</b> we count one opening. No name, no answer sheet, no copy of the child's movie.</li>
-          <li><b>Children can't write to each other:</b> there are no comments, chats or friend lists.</li>
+          <li><b>Children can't write to each other:</b> there are no comments, chats or friend lists. In a class, two children of the same group can pass one film to each other.</li>
           <li><b>The microphone</b> is only on while someone presses record.</li>
           <li><button type="button" class="tl-linkbtn" data-lk-open="overview">Read Privacy &amp; Terms</button></li>
         </ul>

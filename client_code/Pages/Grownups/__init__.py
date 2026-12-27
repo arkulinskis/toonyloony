@@ -2,7 +2,7 @@ from anvil import *
 from anvil.js import window
 
 from ._anvil_designer import GrownupsTemplate
-from ... import lifetime, state, tl
+from ... import lifetime, router, state, tl
 
 FREE_FILMS = 3
 MAX_GOALS = 4
@@ -31,11 +31,45 @@ class Grownups(GrownupsTemplate):
             self.price_label.text = "$%s once" % lifetime.status().get("price")
         self.movies = tl.py_value(tl.TL.store.home().movies) or []
         self.own_button.visible = self.movie_sheet_button.visible = bool(self.movies)
+        self.dom_nodes["class_link"].setAttribute("href", "#classes" if me else "#auth/signup")
+        self.dom_nodes["class_link"].textContent = "Your classes" if me else "Make a free account (16+)"
+        p = (state.call_quiet("pack_status") or {}) if gate and me else {}
+        self.pack_part.visible = gate and not p.get("has")
+        self.dom_nodes["class_note"].textContent = ("Only you need an account. " + ("One class at a time with up to 12 children is free." if self.pack_part.visible else
+                                                    "Up to 40 children in a class."))
+        if gate:
+            self.pack_label.text = "$%s once" % (p.get("price") or 49)
+            self.pack_text.text = ("For schools: 8 classes at a time with up to 40 children each, and everything in lifetime access. No subscription, no price per child. "
+                                   "One class at a time with up to 12 children stays free." + (" You already have lifetime access, so you pay the difference." if p.get("price") and p["price"] < 49 else ""))
+            self.pack_button.text = "Get the class pack" if me else "Make a free account first"
+        self.section = str(args[0]) if args else ""
         self._draw_goals()
         self._draw_films()
         if me:
             self.movie_drop.items = [(m.get("name") or "My cartoon", m["id"]) for m in self.movies]
             self._starters()
+
+    @handle("", "show")
+    def form_show(self, **event_args):
+        el = window.document.getElementById("gu-" + self.section) if self.section else None
+        if el:
+            el.scrollIntoView()
+
+    @handle("pack_button", "click")
+    def pack_button_click(self, **event_args):
+        if not state.me():
+            router.go("auth", "signup")
+            return
+        self.pack_button.enabled = False
+        r = state.call("pack_checkout")
+        if r:
+            window.location.href = r["url"]
+        else:
+            self.pack_button.enabled = True
+
+    @handle("cards_button", "click")
+    def cards_button_click(self, **event_args):
+        tl.print_cards()
 
     def jump_click(self, event):
         el = window.document.getElementById(event.currentTarget.getAttribute("data-to"))

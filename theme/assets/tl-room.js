@@ -4,7 +4,8 @@
                                          returns {voices, pictures}: how many stayed behind. The server checks the same again.
      TL.room.pack(movieId, allow)        one of your films ready to hand in: {blob, thumb, title, left}
      TL.room.open(blob)                  a film from the class, to watch: {movie, chars}. Nothing is saved.
-     TL.room.adopt(blob, asId)           a partner's film as your own (your old copy goes to the bin first); resolves its id
+     TL.room.adopt(blob, asId, allow)    a partner's film as your own (your old copy goes to the bin first); resolves its id. What the
+                                         class doesn't let travel (your recordings, your pictures) comes back from your old copy
      TL.room.bundle(room, films)         everything the teacher downloads, as one zip: {blob, name}
      TL.zip([{name, data}])              a plain zip file (nothing is compressed: films already are small) */
 (function () {
@@ -34,6 +35,18 @@
     return left;
   }
 
+  /* Recordings and pictures that had to stay here go back into the scenes they were in. */
+  function putBack(mv, had, allow) {
+    var now = TL.movieScenes(mv), was = TL.movieScenes(had);
+    function marks(s) { var o = {}; list(s.bubbles).forEach(function (b) { o[b.id] = 1; }); list(s.actors).forEach(function (a) { list(a.takes).forEach(function (k) { o[k.id] = 1; }); }); return o; }
+    was.forEach(function (old, i) {
+      var m = marks(old), s = now.filter(function (n) { return Object.keys(marks(n)).some(function (k) { return m[k]; }); })[0] || (now.length === was.length ? now[i] : null);
+      if (!s) return;
+      if (!allow.voices) list(old.clips).forEach(function (c) { if (isUpload(c.asset) && !list(s.clips).some(function (x) { return x.id === c.id; })) (s.clips = list(s.clips)).push(c); });
+      if (!allow.pictures && isUpload(old.bg) && s.bg === 'b:park') s.bg = old.bg;
+    });
+    if (!allow.voices && had.song && isUpload(had.song.asset) && !mv.song) mv.song = had.song;
+  }
   function film(blob) {
     return TL.filmsFrom([blob]).then(function (r) {
       if (!r.films.length) throw Object.assign(new Error('That film couldn\'t be opened.'), { uiApi: true });
@@ -89,12 +102,12 @@
       });
     },
     open: function (blob) { return film(blob).then(function (f) { return TL.loadPictures(f.movie).then(function () { return f; }); }); },
-    adopt: function (blob, asId) {
+    adopt: function (blob, asId, allow) {
       return blob.text().then(function (txt) {
         var d = JSON.parse(txt), mv = d.movies[0];
         return (asId ? TL.store.getMovie(asId).catch(function () { return null; }) : Promise.resolve(null)).then(function (old) {
           var had = old && old.movie;
-          if (had) mv.id = asId; else asId = null;
+          if (had) { mv.id = asId; putBack(mv, had, allow || {}); } else asId = null;
           return (had ? TL.bin.put('movie', had, 'before your partner\'s version') : Promise.resolve()).then(function () { return had ? TL.store.delMovie(asId) : null; });
         }).then(function () {  // a character that is already on this device stays as it is, unless the partner really changed it
           return Promise.all(list(d.chars).map(function (c) {

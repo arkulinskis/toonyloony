@@ -65,7 +65,8 @@ class Premiere(PremiereTemplate):
         p = tl.TL.program(films, name, True)
         self.player_part.visible = True
         self.player.load(p.movie, p.chars)
-        self.dom_nodes["screen"].scrollIntoView()
+        self.dom_nodes["screen"].scrollIntoView(tl.js_value({"block": "center"}))
+        self.player.play()
 
     def _one(self, film, **event_args):
         self._play([film], "")

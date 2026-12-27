@@ -24,29 +24,37 @@
   function ctxOf(c) { return c.getContext('2d', { willReadFrequently: true }); }
 
   /* ------------------------------------------------------------------ finding the drawing */
-  /* Paper is never evenly lit: its brightness is measured in a coarse grid, and ink is what is darker or more colourful than
+  /* Paper is never evenly lit: the light on it is measured first, and ink is what is darker or more colourful than
      the paper around it. Then everything the outside can't reach is inside the drawing (so a white face stays white). */
+  function solve(use, basis, k) {  // least squares, 6 unknowns, with a little weight on "flat" so a corner can't run away
+    var A = [], i, j, r, c; for (i = 0; i < 6; i++) { A.push([0, 0, 0, 0, 0, 0, 0]); A[i][i] = i ? use.length * .004 : 1e-9; }
+    use.forEach(function (p) { var b = basis(p); for (i = 0; i < 6; i++) { for (j = 0; j < 6; j++) A[i][j] += b[i] * b[j]; A[i][6] += b[i] * p[k]; } });
+    for (i = 0; i < 6; i++) { r = i; for (j = i + 1; j < 6; j++) if (Math.abs(A[j][i]) > Math.abs(A[r][i])) r = j; var t = A[i]; A[i] = A[r]; A[r] = t; for (j = 0; j < 6; j++) if (j !== i) { var f = A[j][i] / (A[i][i] || 1e-9); for (c = i; c < 7; c++) A[j][c] -= f * A[i][c]; } }
+    return A.map(function (row, n) { return row[6] / (row[n] || 1e-9); });
+  }
   TL.paperMask = function (img, strength, pre) {
     var d = pre;
     if (!d) {
       var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.min(1, WORK / Math.max(iw, ih)), c = canvas(iw * k, ih * k), x = ctxOf(c);
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
-      var px = x.getImageData(0, 0, c.width, c.height).data, w = c.width, h = c.height, n = w * h, G = 28, gw = Math.ceil(w / G) + 1, gh = Math.ceil(h / G) + 1, grid = [[], [], []], i, j, ch;
-      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
-        var best = [], x0 = Math.max(0, i * G - G), x1 = Math.min(w, i * G + G), y0 = Math.max(0, j * G - G), y1 = Math.min(h, j * G + G);
-        for (var yy = y0; yy < y1; yy += 3) for (var xx = x0; xx < x1; xx += 3) { var o = (yy * w + xx) * 4; best.push([px[o] + px[o + 1] + px[o + 2], o]); }
-        best.sort(function (a, b) { return a[0] - b[0]; });
-        var pick = best.slice(Math.floor(best.length * .72), Math.floor(best.length * .92) + 1);
-        for (ch = 0; ch < 3; ch++) grid[ch].push(pick.reduce(function (s, p) { return s + px[p[1] + ch]; }, 0) / Math.max(1, pick.length));
+      var px = x.getImageData(0, 0, c.width, c.height).data, w = c.width, h = c.height, n = w * h, i, j, ch;
+      // the light on the paper as a smooth surface: fitted to the brightest points, then again without what is darker than it
+      var pts = [], fit = null, one = Math.max(5, Math.round(w / 60)), pass, q, r;
+      for (j = one >> 1; j < h; j += one) for (i = one >> 1; i < w; i += one) { var o = (j * w + i) * 4; pts.push([i / w - .5, j / h - .5, px[o], px[o + 1], px[o + 2], px[o] + px[o + 1] + px[o + 2]]); }
+      pts.sort(function (p, z) { return z[5] - p[5]; });
+      var use = pts.slice(0, Math.max(12, Math.floor(pts.length * .35)));
+      function basis(p) { return [1, p[0], p[1], p[0] * p[1], p[0] * p[0], p[1] * p[1]]; }
+      function at(co, p) { var bs = basis(p), v = 0; for (var z = 0; z < 6; z++) v += co[z] * bs[z]; return v; }
+      for (pass = 0; pass < 5; pass++) {
+        fit = [2, 3, 4, 5].map(function (k) { return solve(use, basis, k); });
+        use = pts.filter(function (p) { var m = at(fit[3], p); return p[5] > m * .93 && p[5] < m * 1.1; });
+        if (use.length < 12) { use = pts.slice(0, 12); fit = [2, 3, 4, 5].map(function (k) { return [use.reduce(function (sum, p) { return sum + p[k]; }, 0) / 12, 0, 0, 0, 0, 0]; }); break; }
       }
-      // a big dark or coloured area has no paper in its cell: there the brightest neighbours count
-      var lum = grid[0].map(function (v, q) { return v + grid[1][q] + grid[2][q]; }), top = lum.slice().sort(function (a, b) { return b - a; })[Math.floor(lum.length * .12)];
-      for (ch = 0; ch < 3; ch++) grid[ch] = grid[ch].map(function (v, q) { return lum[q] < top * .72 ? v * (top * .86 / Math.max(30, lum[q])) : v; });
       var rgb = new Uint8ClampedArray(n * 3), ink = new Float32Array(n);
       for (j = 0; j < h; j++) for (i = 0; i < w; i++) {
-        var gx = i / G, gy = j / G, a0 = Math.min(gw - 2, Math.floor(gx)), b0 = Math.min(gh - 2, Math.floor(gy)), u = gx - a0, v = gy - b0, p4 = (j * w + i) * 4, p = j * w + i, lo = 9, hi = 0;
+        var p4 = (j * w + i) * 4, p = j * w + i, lo = 9, hi = 0, xy = [i / w - .5, j / h - .5];
         for (ch = 0; ch < 3; ch++) {
-          var g = grid[ch], q0 = b0 * gw + a0, bg = (g[q0] * (1 - u) + g[q0 + 1] * u) * (1 - v) + (g[q0 + gw] * (1 - u) + g[q0 + gw + 1] * u) * v, r = Math.min(1.05, px[p4 + ch] / Math.max(24, bg));
+          var bg = at(fit[ch], xy); r = Math.min(1.05, px[p4 + ch] / Math.max(40, bg));
           rgb[p * 3 + ch] = Math.min(255, r * 252); lo = Math.min(lo, r); hi = Math.max(hi, r);
         }
         ink[p] = Math.max((1 - (lo + hi) / 2) * 1.25, (hi - lo) * 1.35);
@@ -125,11 +133,14 @@
       xs.forEach(function (s) { var f = lowest(b.x + b.w * s[0], b.x + b.w * s[1]) || at(s[3], .97); j[s[2] + 'F'] = f; j[s[2] + 'T'] = [f[0] * .6 + (b.x + b.w * s[3]) * .4, b.y + b.h * .62]; j[s[2] + 'K'] = mid(f, j[s[2] + 'T']); });
       return j;
     }
-    // the neck: the narrowest place between forehead and tummy, just under the widest part of the head
-    var wide = 0, from = Math.round(b.h * .08), to = Math.round(b.h * .3), neckAt = -1, least = 1e9;
-    for (y = from; y < to; y++) if (run[y].r - run[y].l > wide) wide = run[y].r - run[y].l;
-    for (y = Math.round(b.h * .16); y < b.h * .46; y++) { var wd = run[y].r - run[y].l + Math.abs(y / b.h - .3) * b.w * .35; if (wd < least) { least = wd; neckAt = y; } }
-    var nr = run[neckAt] || row(.3), nx = nr.n ? (nr.l + nr.r) / 2 : b.x + b.w / 2, ny = b.y + neckAt, tr = row(.03);
+    // the neck: the narrowest place under the head, measured in the piece around the middle line (raised arms don't count)
+    var xsum = [], hist = new Int32Array(w), all = 0, acc = 0, nx = b.x + b.w / 2;
+    for (y = Math.round(b.y + b.h * .1); y < b.y + b.h * .7; y++) for (x = b.x; x < b.x + b.w; x++) if (m[y * w + x]) { hist[x]++; all++; }
+    for (x = 0; x < w; x++) { acc += hist[x]; if (acc >= all / 2) { nx = x; break; } }
+    for (y = b.y; y < b.y + b.h; y++) { var p0 = Math.round(nx), p1 = p0; if (!m[y * w + p0]) { xsum.push(null); continue; } while (p0 > b.x && m[y * w + p0 - 1]) p0--; while (p1 < b.x + b.w - 1 && m[y * w + p1 + 1]) p1++; xsum.push([p0, p1]); }
+    var neckAt = Math.round(b.h * .32), least = 1e9, wide = 0;
+    for (y = Math.round(b.h * .06); y < b.h * .5; y++) { var rr = xsum[y]; if (!rr) continue; var wd = rr[1] - rr[0]; wide = Math.max(wide, wd); if (y > b.h * .14 && wide > b.w * .12 && wd < wide * .96 && wd + Math.abs(y / b.h - .34) * wide * .5 < least) { least = wd + Math.abs(y / b.h - .34) * wide * .5; neckAt = y; } }
+    var nr = xsum[neckAt], ny = b.y + neckAt, tr = row(.03); if (nr && nr[1] - nr[0] < b.w * .6) nx = (nr[0] + nr[1]) / 2;
     j.neck = [nx, ny]; j.top = [tr.n ? (tr.l + tr.r) / 2 * .5 + nx * .5 : nx, b.y + 1];
     // between the legs: the highest row (from below) where the middle is empty with something on both sides
     var hipY = b.y + b.h * .64, seen = false;
@@ -252,6 +263,24 @@
     return c;
   };
 
+  /* The front page: the drawing lies there; a tap cuts it out and it walks off the paper. The real thing, not a film. */
+  TL.paperDemo = function (cv, btn) {
+    var ex = TL.paperExample(), ch = null, raf = 0, t0 = 0, c = cv.getContext('2d'), W = cv.width, H = cv.height, sh = H * .92, sw = sh * ex.width / ex.height;
+    function sheet(a) { c.save(); c.translate(W * .23, H * .5); c.rotate(-.04); c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = 18; c.shadowOffsetY = 6; c.fillStyle = '#f0ebdf'; c.fillRect(-sw / 2, -sh / 2, sw, sh); c.shadowColor = 'transparent'; c.globalAlpha = a; c.drawImage(ex, -sw / 2, -sh / 2, sw, sh); c.restore(); }
+    function draw(now) {
+      if (!cv.isConnected) return;
+      c.clearRect(0, 0, W, H); sheet(ch ? .16 : 1);
+      if (ch) {
+        var calm = matchMedia('(prefers-reduced-motion: reduce)').matches, t = calm ? 3 : (now - t0) / 1000, k = H / 330, go = Math.min(1, t / 2.6), an = go < 1 ? 'walk' : ['wave', 'dance', 'jump'][Math.floor((t - 2.6) / 3) % 3], foot = TL.footY(ch);
+        TL.drawChar(c, ch, TL.animPose(ch, TL.findAnim(ch, calm ? 'wave' : an), calm ? .4 : t, 1), { x: W * (.23 + .5 * go), y: H * .9 - foot * k, s: k, t: t, shadow: foot });
+        if (!calm) raf = requestAnimationFrame(draw);
+      }
+    }
+    function go() { cancelAnimationFrame(raf); if (!ch) { var d = TL.paperMask(ex, .5), pic = cutOut(d), j = TL.paperJoints(solid(pic), pic.width, pic.height, 'biped'); ch = TL.paperChar(pic, 'biped', j, 'Doodle'); } t0 = performance.now(); draw(t0); btn.textContent = 'Once more'; }
+    btn.addEventListener('click', go); cv.addEventListener('click', go);
+    draw(0);
+  };
+
   /* ------------------------------------------------------------------ the page: photo, scissors, joints */
   UI.page('paper', { title: 'Draw it on paper' }, function (view, ctx) {
     var step = 1, data = null, strength = .5, undoMasks = [], brush = '', rig = 'biped', flip = false, pic = null, joints = null, moved = {}, drag = null, sel = 'top', shown = null, anim = 'walk', name = '', raf = 0, dead = false, old = null, busy = false, jhist = [];
@@ -334,6 +363,7 @@
     /* ---- 3: joints */
     function toJoints() {
       if (!box(data.mask, data.w, data.h) || !(pic = cutOut(data, flip))) { say('There is nothing left to cut out. Press Undo, or slide to the right.'); return; }
+      if (!data.seen) { data.seen = 1; rig = pic.width > pic.height * 1.15 ? 'quad' : 'biped'; anim = 'walk'; sel = 'top'; }  // wider than tall: probably an animal
       joints = TL.paperJoints(solid(pic), pic.width, pic.height, rig); moved = {}; jhist = []; step = 3; draw();
     }
     function refit() { try { shown = TL.paperChar(pic, rig, joints, name || 'Paper friend', null); } catch (e) { console.error('paper', e); } paintJoints(); }

@@ -134,7 +134,7 @@ class MyClass(MyClassTemplate):
         if what == "open":
             if not pair["here"]:
                 blob = tl.class_film("class_pair_file", self._who(), pair["uid"])
-                movie_id = tl.attempt(lambda: tl.TL.room.adopt(blob, have.get("movie"))) if blob is not None else None
+                movie_id = tl.attempt(lambda: tl.TL.room.adopt(blob, have.get("movie"), tl.js_value({"voices": self.room["voices"], "pictures": self.room["pictures"]}))) if blob is not None else None
                 if not movie_id:
                     return
                 self._note_pair(pair["uid"], str(movie_id), pair["version"])
