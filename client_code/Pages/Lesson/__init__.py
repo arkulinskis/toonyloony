@@ -13,7 +13,7 @@ def _list(items):
 
 
 def sheet_html(t):
-    head = "".join("<th>%s</th>" % _esc(x) for x in [""] + t["levels"])
+    head = "<td></td>" + "".join("<th scope='col'>%s</th>" % _esc(x) for x in t["levels"])
     rows = "".join("<tr><th scope='row'>%s</th>%s</tr>" % (_esc(m[0]), "".join("<td><i class='box'></i>%s</td>" % _esc(x) for x in m[1])) for m in t["marks"])
     return ("<h2>%s</h2><div class='lines'><span>%s</span><span>%s</span></div><table class='marks'><thead><tr>%s</tr></thead><tbody>%s</tbody></table>"
             "<div class='lines two'><span>%s</span><span>%s</span></div>") % (_esc(t["sheet"]), _esc(t["group"]), _esc(t["film"]), head, rows, _esc(t["good"]), _esc(t["next"]))

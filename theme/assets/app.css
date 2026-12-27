@@ -1406,3 +1406,4 @@ anvil-dropzone { display: contents; }
 .cl-screen .big { top: 62%; }
 .st-duo .ui-btn.ghost { background: transparent; border-color: transparent; color: #1a1d3a; }
 @media (pointer: coarse) and (min-width: 721px) { .st-transport .ui-seg button { min-height: 40px; min-width: 44px; } }
+.cl-facts li > *, .cl-facts li > * > * { display: inline; }

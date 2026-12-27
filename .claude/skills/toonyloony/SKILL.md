@@ -78,9 +78,19 @@ theme/assets/
                     TL.actorAt, TL.renderFrame(ctx, movie, chars, t, {frame, ...}), TL.movieCanvas (letterboxed), player, export
   tl-ui.js          thumbs, upload, dialogs as TL.host forwarders, TL.makeMovie, TL.copyPreset, TL.mountVoice, TL.exportJob, stickers
   tl-show.js        landing hero / steps, home duo, cast preview, posters, the YouTube click-to-play
+  tl-room.js        TL.room: pack a film for the class (what may travel), open, adopt a partner's version, zip
+  tl-class.js       print pages, tickets, posters, story cards, noindex
+  tl-paper.js       paper drawings: light fit, cut-out, joints (`#paper`; `window.TL_PAPER` for tests)
+  tl-helper.js      the miming helper, TL.undoer, TL.makeSequel, TL.toBin
   tl-screens.js     the three editors as UI.page mounts: build, animate, studio
 tools/              check.py, assets.py, build_icons.py, make_icons.py, ui_test.py + ui/, live/drive.mjs (fake mic flags), testing/
 ```
+
+**Classes (rules):** children never get an account; they prove who they are with {key, uid, secret} kept in the browser. Every function
+in ClassRoom.py goes through `_mine` (teacher) or `_who` (child): keep it that way for new ones. If you store anything new about a class, change
+`school_facts.py` too: `test_school_page.py` compares it with the tables. Never add contact between groups, counts of likes, or prices for children.
+
+**Leaving an editor:** `TL.editorSave` holds the open editor's save; `TL.store.home/chars` wait for it through `TL.flush()`.
 
 **Engines vs Forms:** canvas, pointer and audio work stays in JavaScript (Skulpt is too slow per frame). Python never loops
 per frame. JS promises returned to Python are already awaited (`tl.TL.store.chars()` is the list). A JS object passed into
