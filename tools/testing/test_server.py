@@ -355,7 +355,10 @@ if "legal_server" in M:
 
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
-PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "theater_list", "watch_get", "report_toon", "remix_noted", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm", "starter_get"}
+PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "theater_list", "watch_get", "report_toon", "remix_noted", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm", "starter_get",
+          # classes: children have no account; test_class.py checks every one of these against strangers and other classes
+          "class_look", "class_join", "class_me", "class_hand_in", "class_take_back", "class_see_film", "class_leave",
+          "class_pair_start", "class_pair_file", "class_pair_pass", "class_pair_stop", "premiere_get", "premiere_film"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

@@ -7,7 +7,7 @@ import anvil.server
 import anvil.users
 
 from . import common as C
-from . import AdminAccess
+from . import AdminAccess, ClassRoom
 
 ADMIN_EMAILS = AdminAccess.ADMIN_EMAILS  # from the App Secret `admin_emails`
 
@@ -22,6 +22,7 @@ def me_dict(user):
 @anvil.server.callable
 def get_me():
     """The signed-in user (or None). Called when the app starts and after signing in."""
+    ClassRoom.sweep()  # classes whose day has come are deleted by the next visitor: there are no background jobs
     user = anvil.users.get_user()
     if user is None:
         return None

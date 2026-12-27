@@ -217,6 +217,10 @@ class Table(object):
         return [{"name": c, "type": TYPES[self.name][c]} for c in self.cols]
 
 
+class TransactionConflict(Exception):
+    pass
+
+
 class _Tx(object):
     def __enter__(self): return self
     def __exit__(self, *a): return False
