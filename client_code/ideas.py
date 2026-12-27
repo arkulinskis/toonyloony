@@ -79,6 +79,17 @@ TWISTS = [
 ]
 
 REELS = ("who", "where", "want", "twist")
+CARDS = ("who", "where", "twist")  # the easy version: three cards, face down
+
+# The printed story cards (tl.print_cards): 12 twists that need no props, in English and French, and 12 places in French.
+CARD_TWISTS = (0, 1, 2, 3, 4, 6, 7, 11, 16, 19, 28, 29)
+TWISTS_FR = {0: "une soucoupe volante atterrit en plein milieu", 1: "le sol se change en lave", 2: "tout le monde devient petit comme un insecte",
+             3: "un raton laveur rusé le veut aussi", 4: "il se met à pleuvoir des spaghettis", 6: "la gravité disparaît", 7: "le hoquet ne s'arrête plus",
+             11: "tout se change en gelée", 16: "la lumière s'éteint", 19: "ils deviennent invisibles sans arrêt", 28: "ils échangent leurs corps par accident",
+             29: "une vague géante déferle"}
+PLACES_FR = {"b:park": "Le parc", "b:city": "La ville", "b:space": "L'espace", "b:beach": "La plage", "b:spooky": "La forêt hantée", "b:castle": "Le château",
+             "b:sea": "Sous la mer", "b:school": "La classe", "b:volcano": "L'île au volcan", "b:snow": "La montagne enneigée", "b:candy": "Le pays des bonbons",
+             "b:blocky": "Le monde en blocs"}
 
 
 class _DayRng:
@@ -156,10 +167,15 @@ def idea_of_the_day(cast, scenes, day):
     return idea
 
 
-def story(idea):
-    """The movie the idea makes: its name, the three story captions and the props to put on stage."""
+def story(idea, place=""):
+    """The movie the idea makes: its name, the three story captions and the props to put on stage. With `place` (three
+    cards, no wish) the story starts there instead."""
     hero = idea["hero"]["name"]
     want, twist = WANTS[idea["want"]], TWISTS[idea["twist"]]
+    if place:
+        return {"name": ("%s at the %s" % (hero, place) if place.split()[0] not in ("Under", "City") else "%s's big day" % hero)[:60],
+                "captions": ["%s and %s have a plan!" % (hero, idea["sidekick"]["name"]), "But... %s!" % twist[0], "How does it end? You decide! ✨"],
+                "props": [twist[2]] if twist[2] else []}
     name = "%s and %s" % (hero, want[1])
     if len(name) > 60:
         name = want[1][0].upper() + want[1][1:]

@@ -1,0 +1,18 @@
+<div class="ui dlg">
+  <anvil-component type="Label" name="title_label" prop:text="Class premiere" prop:role='["dlg-title"]'></anvil-component>
+  <anvil-component type="Label" name="films_label" prop:role='["fine-print"]'></anvil-component>
+  <label class="ui-field"><span>Name of the show</span><anvil-component type="TextBox" name="name_box"></anvil-component></label>
+  <label class="ui-field"><span>A line for the poster and the tickets</span><anvil-component type="TextBox" name="note_box" prop:placeholder="Friday 14:00, popcorn included"></anvil-component></label>
+  <label class="ui-field"><span>The link works for</span><anvil-component type="DropDown" name="days_drop"></anvil-component></label>
+  <anvil-component type="CheckBox" name="names_check" prop:text="Show first names with the films"></anvil-component>
+  <ul class="cl-facts">
+    <li>Anybody who has the link can watch, so send it to families only. It says neither the class nor the school.</li>
+    <li>Watch the films first: a name or an address can also be in a title or a speech bubble.</li>
+    <li><anvil-component type="Label" name="voices_label" prop:text="Some of these films have recorded voices or own pictures. Parents will hear and see them."></anvil-component></li>
+    <li>You can take it down at any moment. Then the link stops at once.</li>
+  </ul>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn", "btn-ghost"]'></anvil-component>
+    <anvil-component type="Button" name="ok_button" prop:text="Open the cinema" prop:role='["btn", "btn-primary"]'></anvil-component>
+  </div>
+</div>

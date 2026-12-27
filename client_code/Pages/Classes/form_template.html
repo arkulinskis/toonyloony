@@ -1,0 +1,18 @@
+<anvil-form layout="ToonyLoony.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cl-page">
+      <header class="cl-head">
+        <div><h1>Your classes</h1><p class="lp-lead">Children join with a code and a first name. No accounts, no emails. Everything is erased on the day you choose.</p></div>
+        <anvil-component type="Button" name="open_button" prop:text="Open a class" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+      </header>
+      <anvil-component type="Label" name="empty_label"></anvil-component>
+      <div class="nd-rows gu-rows"><anvil-component type="RepeatingPanel" name="rooms_panel" prop:item_template="ToonyLoony.Items.RoomRow" prop:role='["contents"]'></anvil-component></div>
+      <div class="cl-packline" anvil:name="pack_part"><anvil-component type="Label" name="pack_label"></anvil-component><a href="#grownups/pack">A bigger class?</a></div>
+      <nav class="cl-next" aria-label="Before the lesson">
+        <a href="#lesson"><b>Lesson in four parts</b><span>Story, characters, recording, showing: with timing and a marking sheet</span></a>
+        <a href="#school-privacy"><b>School privacy page</b><span>What is stored, for how long and who sees it. Print it for your principal</span></a>
+        <a href="#grownups/show"><b>Film show</b><span>Play the class's films one after the other on the big screen</span></a>
+      </nav>
+    </div>
+  </anvil-block>
+</anvil-form>

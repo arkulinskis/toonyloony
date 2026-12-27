@@ -11,6 +11,8 @@ class IdeaMachine(IdeaMachineTemplate):
     """A story slot machine: WHO (hero + sidekick), WHERE, WANTS and BUT... reels, each with a lock. Spin shuffles the
     unlocked reels; the first open each day shows the Idea of the day (the same for everyone). Closes with the idea
     dict plus its story (ideas.story: name, captions, props) for tl.idea_machine to film, or None.
+    "Three cards" is the easy way for children who freeze: who, where and what goes wrong lie face down, one tap turns a
+    card, a second tap swaps it.
     self.my_chars = your characters (JS objects), so the movie can use them without loading them again."""
 
     def __init__(self, **properties):
@@ -31,17 +33,65 @@ class IdeaMachine(IdeaMachineTemplate):
         self.scene_by_id = {s["id"]: s for s in self.scenes}
         self.how = state.store_get("ideaHow", "story")
         self._show_how()
-        self.locked = set()
+        self.locked, self.up = set(), set()
+        self.mode = state.store_get("ideaMode", "spin")
         self.today = datetime.date.today().isoformat()
         if state.store_get("ideaDay", "") != self.today:
             state.store_set("ideaDay", self.today)
             self.idea = ideas.idea_of_the_day(self.cast, self.scenes, self.today)
         else:
             self.idea = ideas.spin({}, [], self.cast, self.scenes)
-        for reel in ideas.REELS:
-            state.set_control_attr(self._lock(reel), "aria-label", "Lock " + {"who": "who", "where": "where", "want": "wants",
-                                                                               "twist": "but"}[reel])
         self._draw(announce=False)
+        self._show_mode()
+
+    def _show_mode(self):
+        cards = self.mode == "cards"
+        for name, el in (("spin", self.mode_spin), ("cards", self.mode_cards)):
+            el.classes["on"] = name == self.mode
+            state.set_attr(el, "aria-pressed", "true" if name == self.mode else "false")
+        self.dom_nodes["root"].classList.toggle("cards", cards)
+        self.want_reel.visible = not cards
+        self.spin_button.text = "🃏 New cards" if cards else "🎲 Spin"
+        self.lead_label.text = ("Turn a card. Don't like it? Swap it. Three cards make a story!" if cards
+                                else "Spin for a story. Lock the parts you like, then make the movie!")
+        self.dom_nodes["twist_tag"].textContent = "What goes wrong" if cards else "But..."
+        for reel in ideas.REELS:
+            up = not cards or reel in self.up
+            self._reel(reel).classes["down"] = not up
+            self._back(reel).visible = not up
+        ready = not cards or all(r in self.up for r in ideas.CARDS)
+        self.make_button.enabled = self.story_label.visible = ready
+        if cards:
+            self.daily_label.visible = self.today_button.visible = False
+
+    def mode_click(self, event):
+        self.mode = str(event.currentTarget.getAttribute("data-mode"))
+        state.store_set("ideaMode", self.mode)
+        self.locked, self.up = set(), set()
+        self._draw(announce=False)
+        self._show_mode()
+
+    def _back(self, reel):
+        return {"who": self.who_back, "where": self.where_back, "want": self.want_back, "twist": self.twist_back}[reel]
+
+    def turn(self, event):
+        reel = str(event.currentTarget.getAttribute("data-card"))
+        self.up.add(reel)
+        self._draw()
+        self._show_mode()
+        self._roll([reel])
+        state.focus(self._lock(reel))
+        self._pop()
+
+    def _pop(self):
+        try:
+            tl.TL.preview("b:s_pop", tl.js_value({"vol": 0.45}))
+        except Exception:
+            pass
+
+    def _story(self):
+        place = self.scene_by_id.get(self.idea["where"]) or self.scenes[0]
+        return ideas.story(self.idea, place["name"] if self.mode == "cards" else "")
 
     def _show_how(self):
         for name, el in (("story", self.how_story), ("one", self.how_one)):
@@ -77,14 +127,16 @@ class IdeaMachine(IdeaMachineTemplate):
         self.want_label.text = want[0][0].upper() + want[0][1:]
         self.dom_nodes["twist_emoji"].textContent = twist[1]
         self.twist_label.text = twist[0][0].upper() + twist[0][1:]
-        s = ideas.story(i)
+        s = self._story()
         self.story_label.text = "%s %s" % (s["captions"][0], s["captions"][1])
         self.daily_label.visible = bool(i.get("day"))
         self.today_button.visible = not i.get("day")
         for reel in ideas.REELS:
             on = reel in self.locked
             b = self._lock(reel)
-            b.text = "🔒 Locked" if on else "🔓 Lock"
+            cards = self.mode == "cards"
+            b.text = "🔄 Swap" if cards else "🔒 Locked" if on else "🔓 Lock"
+            state.set_control_attr(b, "aria-label", ("Swap " if cards else "Lock ") + {"who": "who", "where": "where", "want": "wants", "twist": "but"}[reel])
             state.set_control_attr(b, "aria-pressed", "true" if on else "false")
             self._reel(reel).classes["locked"] = on
 
@@ -97,6 +149,13 @@ class IdeaMachine(IdeaMachineTemplate):
             node.classList.add("spin")
 
     def _toggle(self, reel):
+        if self.mode == "cards":  # the second tap swaps this card only
+            self.idea = ideas.spin(self.idea, [r for r in ideas.REELS if r != reel], self.cast, self.scenes)
+            self._draw()
+            self._show_mode()
+            self._roll([reel])
+            self._pop()
+            return
         if reel in self.locked:
             self.locked.discard(reel)
         else:
@@ -121,16 +180,20 @@ class IdeaMachine(IdeaMachineTemplate):
 
     @handle("spin_button", "click")
     def spin_button_click(self, **event_args):
+        if self.mode == "cards":
+            self.up = set()
+            self.idea = ideas.spin({}, [], self.cast, self.scenes)
+            self._draw(announce=False)
+            self._show_mode()
+            self._pop()
+            return
         if len(self.locked) == len(ideas.REELS):
             state.toast("Everything is locked! Unlock a reel to spin it.")
             return
         self.idea = ideas.spin(self.idea, self.locked, self.cast, self.scenes)
         self._draw()
         self._roll([r for r in ideas.REELS if r not in self.locked])
-        try:
-            tl.TL.preview("b:s_pop", tl.js_value({"vol": 0.45}))
-        except Exception:
-            pass
+        self._pop()
 
     @handle("today_button", "click")
     def today_button_click(self, **event_args):
@@ -143,7 +206,7 @@ class IdeaMachine(IdeaMachineTemplate):
     def make_button_click(self, **event_args):
         self.make_button.enabled = False
         i = dict(self.idea)
-        s = ideas.story(i)
+        s = self._story()
         out = {"name": s["name"], "bg": i["where"], "actors": [i["hero"]["id"], i["sidekick"]["id"]], "props": s["props"],
                "captions": s["captions"], "want": i["want"], "twist": i["twist"], "day": i.get("day"),
                "scenes": self.how == "story"}

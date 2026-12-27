@@ -125,53 +125,6 @@ db_schema:
     indexes: []
     server: full
     title: Characters
-  error_log:
-    client: none
-    columns:
-    - admin_ui:
-        order: 0
-        width: 200
-      name: when
-      type: datetime
-    - admin_ui:
-        order: 1
-        width: 120
-      name: source
-      type: string
-    - admin_ui:
-        order: 2
-        width: 160
-      name: kind
-      type: string
-    - admin_ui:
-        order: 3
-        width: 300
-      name: message
-      type: string
-    - admin_ui:
-        order: 4
-        width: 300
-      name: traceback
-      type: string
-    - admin_ui:
-        order: 5
-        width: 200
-      name: page
-      type: string
-    - admin_ui:
-        order: 6
-        width: 120
-      name: session
-      type: string
-    - admin_ui:
-        order: 7
-        width: 200
-      name: user
-      target: users
-      type: link_single
-    indexes: []
-    server: full
-    title: Error log
   class_films:
     client: none
     columns:
@@ -318,7 +271,7 @@ db_schema:
       type: datetime
     indexes: []
     server: full
-    title: 'Class pack checkouts'
+    title: Class pack checkouts
   class_pairs:
     client: none
     columns:
@@ -496,7 +449,54 @@ db_schema:
       type: number
     indexes: []
     server: full
-    title: 'Classes with a code'
+    title: Classes with a code
+  error_log:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: when
+      type: datetime
+    - admin_ui:
+        order: 1
+        width: 120
+      name: source
+      type: string
+    - admin_ui:
+        order: 2
+        width: 160
+      name: kind
+      type: string
+    - admin_ui:
+        order: 3
+        width: 300
+      name: message
+      type: string
+    - admin_ui:
+        order: 4
+        width: 300
+      name: traceback
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: page
+      type: string
+    - admin_ui:
+        order: 6
+        width: 120
+      name: session
+      type: string
+    - admin_ui:
+        order: 7
+        width: 200
+      name: user
+      target: users
+      type: link_single
+    indexes: []
+    server: full
+    title: Error log
   feedback:
     client: none
     columns:
@@ -850,9 +850,7 @@ native_deps:
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#4757ff">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="_/theme/fonts.css?v=8eee5a6ad9">
     <link id="ui-favicon" rel="icon" type="image/svg+xml" href="_/theme/icon.svg?v=dbaa190d6c">
     <link rel="apple-touch-icon" href="_/theme/icon-180.png?v=2175eb4e4f">
     <script>
@@ -872,12 +870,12 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="ptkszwg" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=ff9c627a2c">
-    <link rel="stylesheet" href="_/theme/app.css?v=a01f3c03b3">
+    <link rel="stylesheet" href="_/theme/app.css?v=8a2de34579">
     <script src="_/theme/app-kit.js?v=656a4a9c99"></script>
     <script src="_/theme/tl-kit.js?v=09d8ad47f4"></script>
     <script src="_/theme/tl-audio.js?v=0c104141d4"></script>
-    <script src="_/theme/tl-core.js?v=a0ef83bf5f"></script>
-    <script src="_/theme/tl-backup.js?v=bb0c097a64"></script>
+    <script src="_/theme/tl-core.js?v=f66217fddb"></script>
+    <script src="_/theme/tl-backup.js?v=cd2aa914e7"></script>
     <script src="_/theme/tl-movie.js?v=231791995b"></script>
     <script src="_/theme/tl-reel.js?v=2fca0b73c3"></script>
     <script src="_/theme/tl-rig.js?v=c3f5b9420f"></script>
@@ -886,7 +884,8 @@ native_deps:
     <script src="_/theme/tl-ui.js?v=d5db76f848"></script>
     <script src="_/theme/tl-show.js?v=9e4033eb92"></script>
     <script src="_/theme/tl-theatre.js?v=ae40bf7043"></script>
-    <script src="_/theme/tl-class.js?v=b0c5a4ef6c"></script>
+    <script src="_/theme/tl-class.js?v=eb1f2431e0"></script>
+    <script src="_/theme/tl-room.js?v=aad603884f"></script>
     <script src="_/theme/tl-screens.js?v=ffa703e692"></script>
     <script>window.TL3D_FILES = { 'three-tl.js': '_/theme/three-tl.js?v=5a3af10ae5', 'tl-3d.js': '_/theme/tl-3d.js?v=cbb16c0592' };</script>
     <script src="_/theme/tl-3d-boot.js?v=f50d3c8d9c"></script>

@@ -1,0 +1,12 @@
+<div class="ui dlg">
+  <anvil-component type="Label" name="title_label" prop:text="Open a class" prop:role='["dlg-title"]'></anvil-component>
+  <label class="ui-field"><span>What the children call it</span><anvil-component type="TextBox" name="name_box" prop:placeholder="Room 12"></anvil-component></label>
+  <label class="ui-field"><span>What are they making? (they see this)</span><anvil-component type="TextArea" name="task_box" prop:placeholder="A film of three scenes about something that gets lost." prop:height="90"></anvil-component></label>
+  <div anvil:name="starter_part"><label class="ui-field"><span>Start on one of your stages</span><anvil-component type="DropDown" name="starter_drop"></anvil-component></label></div>
+  <label class="ui-field"><span>Everything is erased after</span><anvil-component type="DropDown" name="days_drop"></anvil-component></label>
+  <p class="small muted">The children read the day on their class page. You can end a class earlier at any time.</p>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn", "btn-ghost"]'></anvil-component>
+    <anvil-component type="Button" name="ok_button" prop:text="Open the class" prop:role='["btn", "btn-primary"]'></anvil-component>
+  </div>
+</div>

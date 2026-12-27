@@ -27,6 +27,14 @@ PAGES = {
     "watch": (None, "Watch"),
     "grownups": (None, "For grown-ups and teachers"),
     "starter": (None, "A story to finish"),
+    "join": (None, "Join your class"),
+    "myclass": (None, "My class"),
+    "classes": ("user", "Your classes"),
+    "class": ("user", "Class"),
+    "premiere": (None, "Class premiere"),
+    "school-privacy": (None, "School privacy page"),
+    "lesson": (None, "Lesson in four parts"),
+    "paper": (None, "Draw it on paper"),
     "profile": ("user", "Your profile"),
     "admin": ("admin", "Admin"),
 }
@@ -73,6 +81,30 @@ def _form(name):
     if name == "starter":
         from .Pages.Starter import Starter
         return Starter
+    if name == "join":
+        from .Pages.Join import Join
+        return Join
+    if name == "myclass":
+        from .Pages.MyClass import MyClass
+        return MyClass
+    if name == "classes":
+        from .Pages.Classes import Classes
+        return Classes
+    if name == "class":
+        from .Pages.ClassRoom import ClassRoom
+        return ClassRoom
+    if name == "premiere":
+        from .Pages.Premiere import Premiere
+        return Premiere
+    if name == "school-privacy":
+        from .Pages.SchoolPrivacy import SchoolPrivacy
+        return SchoolPrivacy
+    if name == "lesson":
+        from .Pages.Lesson import Lesson
+        return Lesson
+    if name == "paper":
+        from .Pages.Paper import Paper
+        return Paper
     if name == "profile":
         from .Pages.Profile import Profile
         return Profile

@@ -8,7 +8,7 @@
 
      TL.backup.make({movie}) -> {blob, name, counts, skipped, mb}   (no movie = everything)
      TL.backup.save({movie}) -> the same, after downloading it (and remembering the last full backup)
-     TL.backup.open(file)    -> {movies, chars, bg, voice, sound, music, failed, error}
+     TL.backup.open(file)    -> {movies, chars, bg, voice, sound, music, failed, error, ids: [the new movie ids]}
      Opening never overwrites anything: uploads always get new ids (TL.store.addAsset), a character or movie whose id
      is already taken gets a new one (TL.uid), and every reference (actor.char, movie.bg, clip.asset) is rewritten.
      Everything is checked before the first thing is saved, so a broken file saves nothing.
@@ -167,10 +167,13 @@
         return { kind: d.kind === 'movie' ? 'movie' : 'all', made: d.made || null, chars: chars, movies: movies, assets: assets };
       });
     },
-    open: function (file) {
+    /* opts.same: the file is a newer version of something that is already here (a partner's film): uploads and characters
+       this device knows are used again instead of added a second time. */
+    open: function (file, opts) {
+      opts = opts || {};
       return TL.backup.read(file).then(function (d) {
         if (!d) return null;
-        var out = { movies: 0, chars: 0, bg: 0, voice: 0, sound: 0, music: 0, failed: 0, error: '' };
+        var out = { movies: 0, chars: 0, bg: 0, voice: 0, sound: 0, music: 0, failed: 0, error: '', ids: [] };
         function miss(e) { out.failed++; if (!out.error) out.error = (e && e.message) || 'Something couldn\'t be saved.'; }
         return TL.store.home().then(function (home) {
           var taken = {};
@@ -182,11 +185,12 @@
           }
           var assetMap = {}, charMap = {};
           // 1. uploads (each gets a new id from the store)
-          return inSeries(d.assets, function (a) {
-            return TL.store.addAsset(a.blob, { kind: a.kind, name: a.name, dur: a.dur }).then(function (saved) {
+          return (opts.same ? TL.store.assets() : Promise.resolve([])).then(function (have) { return inSeries(d.assets, function (a) {
+            if (have.some(function (h) { return h.id === a.id; })) { assetMap[a.id] = a.id; return; }
+            return TL.store.addAsset(a.blob, { kind: a.kind, name: a.name, dur: a.dur, id: opts.same ? a.id : null }).then(function (saved) {
               assetMap[a.id] = saved.id; out[a.kind]++;
             }, function (e) { assetMap[a.id] = null; miss(e); });
-          }).then(function () {
+          }); }).then(function () {
             // 2. characters (a taken id gets a new one, so nothing is overwritten)
             return inSeries(d.chars, function (c0) {
               var c = TL.clone(c0), old = c.id;
@@ -209,7 +213,7 @@
                   c.asset = assetMap[c.asset]; return true;
                 });
               });
-              return TL.store.saveMovie(m, true).then(function () { out.movies++; }, miss);
+              return TL.store.saveMovie(m, true).then(function () { out.movies++; out.ids.push(m.id); }, miss);
             });
           }).then(function () {
             if (out.movies) TL.store_flag('movie', true);

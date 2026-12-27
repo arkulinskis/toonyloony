@@ -1,0 +1,29 @@
+<anvil-form layout="ToonyLoony.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="cl-cinema">
+      <div class="ui-wrap">
+        <div anvil:name="found_part">
+          <div class="cl-marquee">
+            <canvas anvil:dom-node="poster" width="900" height="1200" role="img" aria-label="The poster of the show"></canvas>
+            <div>
+              <h1 anvil:dom-node="title"></h1>
+              <anvil-component type="Label" name="note_label" prop:role='["cl-note"]'></anvil-component>
+              <anvil-component type="Button" name="seat_button" prop:text="🎟️ Take your seat" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+              <anvil-component type="Label" name="empty_label" prop:text="No films are on right now."></anvil-component>
+              <h2>Tonight's programme</h2>
+              <ol class="cl-prog"><anvil-component type="RepeatingPanel" name="programme_panel" prop:item_template="ToonyLoony.Items.ProgrammeRow" prop:role='["contents"]'></anvil-component></ol>
+              <anvil-component type="Label" name="until_label" prop:role='["cl-until"]'></anvil-component>
+              <p class="cl-until">Made in class by children. Please don't pass the link on, and don't film the screen.</p>
+            </div>
+          </div>
+          <div class="cl-screen" anvil:dom-node="screen"><div anvil:name="player_part"><anvil-component type="ToonyLoony.Components.Player" name="player"></anvil-component></div></div>
+        </div>
+        <div class="ui-empty" anvil:name="missing_part">
+          <span class="ui-empty-emoji" aria-hidden="true">🍿</span><h1 class="cl-small">The lights are on again</h1>
+          <anvil-component type="Label" name="missing_label"></anvil-component>
+          <a class="ui-btn primary" href="#landing">See what ToonyLoony is</a>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

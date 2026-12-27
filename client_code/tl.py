@@ -37,6 +37,11 @@ def js_value(x):
     return window.JSON.parse(json.dumps(x))
 
 
+def plain(x):
+    """A copy of Python data (texts from another module): plain dicts and lists the validator doesn't count the types of."""
+    return json.loads(json.dumps(x))
+
+
 def formats():
     return py_value(TL.FORMATS)
 
@@ -189,6 +194,61 @@ def export_video(movie, chars):
     from .Dialogs.Export import Export
     alert(Export(movie=movie, chars=chars), buttons=[], large=True, role="app-dialog", dismissible=False)
     return None
+
+
+# ---------------------------------------------------------------- films of a class (ClassRoom.py, tl-room.js)
+def media_blob(media):
+    """A file the server sent (Anvil Media) as a browser Blob. Files from a table have an address: fetch that."""
+    url = getattr(media, "url", None)
+    return TL.fetchBlob(url) if url else TL.blobOf(media.get_bytes())
+
+
+def class_film(fn, *args):
+    """Fetch one film with a server function that returns Media or None: a Blob, or None (and says so)."""
+    media = attempt(lambda: anvil.server.call(fn, *args))
+    if media is None:
+        state.toast("That film isn't here any more.", "error")
+        return None
+    return attempt(lambda: media_blob(media))
+
+
+def watch_film(blob, title, note=""):
+    """Watch a film of the class in a dialog. Nothing is saved."""
+    f = attempt(lambda: TL.room.open(blob)) if blob is not None else None
+    if f is not None:
+        from .Dialogs.WatchFilm import WatchFilm
+        alert(WatchFilm(film=f, title=title, note=note), buttons=[], large=True, role="app-dialog", dismissible=True)
+
+
+def send_film(movie_id, room, fn, *args):
+    """Pack one of your films by the rules of the class and send it: the server's reply, or None."""
+    p = attempt(lambda: TL.room.pack(movie_id, js_value({"voices": room["voices"], "pictures": room["pictures"]})))
+    if p is None:
+        return None
+    left = []
+    if p.left.voices:
+        left.append(state.plural(int(p.left.voices), "recording"))
+    if p.left.pictures:
+        left.append(state.plural(int(p.left.pictures), "own picture"))
+    if left:
+        state.toast("%s stay on this device. Everything else goes along." % " and ".join(left))
+    media = anvil.js.to_media(p.blob)
+    return state.call(fn, media, *[p.thumb if a == "THUMB" else a for a in args])
+
+
+CARD_WORDS = {"en": ["Who?", "Where?", "What goes wrong?"], "fr": ["Qui ?", "Où ?", "Qu'est-ce qui tourne mal ?"]}
+
+
+def print_cards(lang="en"):
+    """The Idea machine's reels as 36 cards to cut out: who, where and what goes wrong."""
+    from . import ideas
+    cards = [{"kind": 0, "text": str(c.name), "pic": char_thumb(c)} for c in list(TL.PRESET_LIST)[:12]]
+    for s in py_value(TL.SCENES)[:12]:
+        cards.append({"kind": 1, "text": ideas.PLACES_FR.get(s["id"], s["name"]) if lang == "fr" else s["name"], "pic": str(TL.bgPic(s["id"], 320, 180))})
+    for i in ideas.CARD_TWISTS:
+        words = ideas.TWISTS_FR[i] if lang == "fr" else ideas.TWISTS[i][0]
+        cards.append({"kind": 2, "text": words[0].upper() + words[1:], "emoji": ideas.TWISTS[i][1]})
+    TL.printCards(js_value(cards), js_value(CARD_WORDS[lang]), lang)
 
 
 def _go(target_hash):

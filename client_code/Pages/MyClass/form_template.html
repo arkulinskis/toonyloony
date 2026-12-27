@@ -1,0 +1,51 @@
+<anvil-form layout="ToonyLoony.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cl-page">
+      <div anvil:name="in_part">
+        <header class="cl-head">
+          <div><h1 anvil:dom-node="room"></h1><anvil-component type="Label" name="who_label" prop:role='["cl-who"]'></anvil-component></div>
+          <anvil-component type="Button" name="hand_button" prop:text="📬 Hand in a film" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+        </header>
+        <section class="cl-task" anvil:name="task_part">
+          <h2>What we're making</h2>
+          <anvil-component type="Label" name="task_label" prop:role='["cl-tasktext"]'></anvil-component>
+          <a class="ui-btn primary" anvil:name="starter_link" href="#home">🎭 Open the stage your teacher set</a>
+        </section>
+        <section class="cl-sec">
+          <h2>Handed in</h2>
+          <anvil-component type="Label" name="films_note" prop:role='["fine-print"]'></anvil-component>
+          <div class="cl-films"><anvil-component type="RepeatingPanel" name="films_panel" prop:item_template="ToonyLoony.Items.ClassFilm" prop:role='["contents"]'></anvil-component></div>
+        </section>
+        <section class="cl-sec cl-two">
+          <h2>Two of us</h2>
+          <anvil-component type="Label" name="pair_note"></anvil-component>
+          <div class="gu-rows"><anvil-component type="RepeatingPanel" name="pairs_panel" prop:item_template="ToonyLoony.Items.PairRow" prop:role='["contents"]'></anvil-component></div>
+          <anvil-component type="Button" name="pair_button" prop:text="Make a film with a partner" prop:role='["btn"]'></anvil-component>
+        </section>
+        <section class="cl-sec" anvil:name="shown_part">
+          <h2>Your teacher shows everybody</h2>
+          <div class="cl-films"><anvil-component type="RepeatingPanel" name="shown_panel" prop:item_template="ToonyLoony.Items.ClassFilm" prop:role='["contents"]'></anvil-component></div>
+        </section>
+        <section class="cl-sec">
+          <h2>What happens with my films?</h2>
+          <ul class="cl-facts">
+            <li>Your teacher sees what you hand in, and your own group does too. Other groups only see a film when your teacher shows it.</li>
+            <li><anvil-component type="Label" name="voices_label"></anvil-component></li>
+            <li><anvil-component type="Label" name="pictures_label"></anvil-component></li>
+            <li><anvil-component type="Label" name="erase_label"></anvil-component></li>
+          </ul>
+          <div class="ui-row">
+            <anvil-component type="Button" name="leave_button" prop:text="Leave on this device" prop:role='["btn", "btn-sm"]'></anvil-component>
+            <anvil-component type="Button" name="erase_button" prop:text="Take everything of mine out" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+          </div>
+        </section>
+      </div>
+      <div class="ui-empty" anvil:name="out_part">
+        <span class="ui-empty-emoji" aria-hidden="true">🚪</span><h1 class="cl-small">No class here</h1>
+        <anvil-component type="Label" name="out_label"></anvil-component>
+        <a class="ui-btn primary" href="#join">I have a class code</a>
+      </div>
+      <anvil-component type="Timer" name="news_timer" prop:interval="8"></anvil-component>
+    </div>
+  </anvil-block>
+</anvil-form>

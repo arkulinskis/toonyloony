@@ -4,6 +4,10 @@
      TL.openFilms()              pick several .toony files; resolves {films: [{movie, chars}], bad: [file names]}
                                  Nothing is saved or sent: uploads inside the files live in this tab only.
      TL.ownFilm(id)              one of your own movies as a film
+     TL.printNode(el, title)      a page's text on paper (always dark on white, whatever the screen shows)
+     TL.printTickets(show), TL.drawShowPoster(canvas, show), TL.saveShowPoster(show)   the class premiere (#premiere/KEY)
+     TL.printCards(cards, words)  the Idea machine's who, where and what goes wrong as cards to cut out
+     TL.noindex(on)               tells search engines to stay away from the page on screen
      TL.printSheets(movie, chars) a storyboard to print: the movie's scenes, or empty frames without one */
 (function () {
   'use strict';
@@ -117,8 +121,9 @@
     });
   };
 
-  TL.sheetHtml = function (movie, chars) {
-    var cells = [], i;
+  var BEATS_FR = { start: ['Le début', 'De qui parle-t-on ? Où sont-ils ? Que veulent-ils ?'], problem: ['Le problème', 'Oh non ! Qu\'est-ce qui tourne mal ?'], tries: ['Ils essaient', 'Que font-ils ? Est-ce que ça marche du premier coup ?'], peak: ['Le grand moment', 'La partie la plus excitante. Que se passe-t-il ?'], end: ['La fin', 'Comment va tout le monde ? Qu\'ont-ils appris ?'], '': ['Encore une idée', 'Un titre ? Une surprise rigolote ?'] };
+  TL.sheetHtml = function (movie, chars, lang) {
+    var cells = [], i, fr = lang === 'fr' && !movie;
     if (movie) TL.movieScenes(movie).forEach(function (s, n) {
       var m = Object.assign({}, s, { id: movie.id, format: movie.format }); delete m.more;
       var o = TL.formatOf(movie).out, w = 640, h = Math.round(w * o[1] / o[0]);
@@ -129,16 +134,82 @@
         list(s.bubbles).filter(function (x) { return x.text; }).slice(0, 3).map(function (x) { return '<p>' + esc(x.text) + '</p>'; }).join('') + '<i></i></div>');
     });
     else ['start', 'problem', 'tries', 'peak', 'end', ''].forEach(function (k, n) {
-      var b = TL.BEATS[k]; cells.push('<div class="c"><div class="p"></div><b>' + (n + 1) + '. ' + esc(b ? b.name : 'One more idea') + '</b><p>' + esc(b ? b.ask : 'A title? A silly twist?') + '</p><i></i><i></i></div>');
+      var b = TL.BEATS[k]; cells.push('<div class="c"><div class="p"></div><b>' + (n + 1) + '. ' + esc(fr ? BEATS_FR[k][0] : b ? b.name : 'One more idea') + '</b><p>' + esc(fr ? BEATS_FR[k][1] : b ? b.ask : 'A title? A silly twist?') + '</p><i></i><i></i></div>');
     });
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc(movie ? movie.name + ' storyboard' : 'Storyboard sheet') + '</title><style>@page{margin:12mm}body{font:13px/1.35 Nunito,Arial,sans-serif;color:#1a1d3a;margin:0}h1{font:400 26px "Lilita One",Arial,sans-serif;margin:0 0 4px}.n{display:flex;gap:24px;margin:0 0 14px}.n span{flex:1;border-bottom:1.5px solid #1a1d3a;padding-top:14px}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}.c{break-inside:avoid}.p{aspect-ratio:16/9;border:2px solid #1a1d3a;border-radius:8px;overflow:hidden;margin-bottom:6px;display:grid;place-items:center}.p img{max-width:100%;max-height:100%;display:block}.c p{margin:2px 0}.c i{display:block;border-bottom:1px solid #8a90b5;height:22px}</style></head><body><h1>' +
-      esc(movie ? movie.name : 'My cartoon plan') + '</h1>' + (movie ? '' : '<div class="n"><span>What is it called?</span><span>Who is in it?</span></div>') + '<div class="g">' + cells.join('') + '</div></body></html>';
+      esc(movie ? movie.name : fr ? 'Mon plan de dessin animé' : 'My cartoon plan') + '</h1>' + (movie ? '' : '<div class="n"><span>' + (fr ? 'Quel est le titre ?' : 'What is it called?') + '</span><span>' + (fr ? 'Qui joue dedans ?' : 'Who is in it?') + '</span></div>') + '<div class="g">' + cells.join('') + '</div></body></html>';
   };
-  TL.printSheets = function (movie, chars) {
+  TL.printHtml = function (html, title) {
     var old = document.getElementById('tl-print'); if (old) old.remove();
-    var f = document.createElement('iframe'); f.id = 'tl-print'; f.title = 'Storyboard sheet to print'; f.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-10px';
-    f.srcdoc = TL.sheetHtml(movie, chars);
+    var f = document.createElement('iframe'); f.id = 'tl-print'; f.title = title || 'A page to print'; f.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-10px';
+    f.srcdoc = html;
     f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { UI.toast ? UI.toast('Printing didn\'t start. Try again.') : console.warn(e); } };
     document.body.appendChild(f);
+    return f;
+  };
+  TL.printSheets = function (movie, chars, lang) { return TL.printHtml(TL.sheetHtml(movie, chars, lang), 'Storyboard sheet to print'); };
+
+  var INK = '#1a1d3a';
+  function paper(title, lang, css, body) { return '<!doctype html><html lang="' + (lang || 'en') + '"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><title>' + esc(title) + '</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}html{color-scheme:light;background:#fff}body{font:11.5px/1.4 Nunito,Arial,sans-serif;color:' + INK + ';margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' + css + '</style></head><body>' + body + '</body></html>'; }
+  TL.printNode = function (el, title) {
+    return TL.printHtml(paper(title, el.getAttribute('lang'), 'h1{font:400 23px/1.1 "Lilita One",Arial,sans-serif;margin:0 0 5px}h2{font:400 15px/1.2 "Lilita One",Arial,sans-serif;margin:9px 0 3px;break-after:avoid}h2 small{font:700 11px Nunito,Arial}p{margin:0 0 4px}.lead{font-size:12.5px}.small{font-size:10px}ul{margin:0;padding-left:16px}li{margin:0 0 2px}table{border-collapse:collapse;width:100%;margin:2px 0 5px}td,th{border:1px solid #8a90b5;padding:3px 6px;text-align:left;vertical-align:top}tr,.part{break-inside:avoid}.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;gap:9px}.steps b{flex:none;width:26px;text-align:right}.goal{font-weight:700}.stuck{margin-top:3px}.lines{display:flex;gap:22px;margin:10px 0}.lines span{flex:1;border-bottom:1.5px solid ' + INK + ';padding-bottom:20px}.lines.two span{padding-bottom:70px}.marks td{height:66px;font-size:12px}.box{display:inline-block;width:12px;height:12px;border:1.5px solid ' + INK + ';border-radius:3px;margin-right:6px;vertical-align:-2px}', el.innerHTML), title);
+  };
+
+  /* ---- the class premiere: show = {title, note, expires, films: [{title, by, thumb}], code} */
+  function img(src) { return new Promise(function (ok) { if (!src) return ok(null); var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = src; }); }
+  function fitText(c, text, size, w) { do { c.font = '400 ' + size + 'px "Lilita One", sans-serif'; size -= 3; } while (c.measureText(text).width > w && size > 22); return size + 3; }
+  TL.drawShowPoster = function (cv, show) {
+    var films = list(show.films), c = cv.getContext('2d'), W = 900, H = 1200;
+    return Promise.all([document.fonts.load('400 60px "Lilita One"'), document.fonts.load('800 26px Nunito')].concat(films.slice(0, 6).map(function (f) { return img(f.thumb); }))).then(function (r) {
+      var pics = r.slice(2);
+      cv.width = W; cv.height = H;
+      c.fillStyle = '#b3203c'; c.fillRect(0, 0, W, H);
+      for (var x = 0; x < W; x += 50) { c.fillStyle = x % 100 ? '#a01a34' : '#c22a48'; c.fillRect(x, 0, 50, H); }  // the curtain
+      c.fillStyle = INK; TL.rr(c, 44, 44, W - 88, H - 88, 34); c.fill(); c.lineWidth = 10; c.strokeStyle = '#ffc532'; c.stroke();
+      for (var b = 0; b < 26; b++) { c.beginPath(); c.arc(74 + b * (W - 148) / 25, 74, 7, 0, 7); c.fillStyle = b % 2 ? '#fff3c9' : '#ffc532'; c.fill(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      var words = String(show.title || 'Our film premiere').split(' '), lines = [words.join(' ')];
+      c.font = '400 100px "Lilita One", sans-serif';
+      if (c.measureText(lines[0]).width > 720 && words.length > 1) { var cut = Math.ceil(words.length / 2); lines = [words.slice(0, cut).join(' '), words.slice(cut).join(' ')]; }
+      var size = Math.min.apply(null, lines.map(function (l) { return fitText(c, l, 104, 740); }));
+      c.font = '400 ' + size + 'px "Lilita One", sans-serif'; c.fillStyle = '#ffc532';
+      lines.forEach(function (l, i) { c.fillText(l, W / 2, 180 + i * size * 1.05); });
+      var y = 180 + lines.length * size * 1.05 - size * .3;
+      if (show.note) { c.fillStyle = '#ffffff'; var ns = 34; do { c.font = '800 ' + ns + 'px Nunito, sans-serif'; ns--; } while (c.measureText(show.note).width > 740 && ns > 18); c.fillText(show.note, W / 2, y + 20); }
+      y += 70;
+      var n = Math.min(6, films.length), cols = n > 1 ? 2 : 1, pw = cols === 1 ? 700 : 370, ph = pw * 9 / 16, rows = Math.ceil(n / cols), step = Math.min(ph + 62, (H - 130 - y) / Math.max(1, rows));
+      if (step < ph + 62) { ph = step - 62; pw = ph * 16 / 9; }
+      for (var i = 0; i < n; i++) {
+        var last = cols === 2 && n % 2 && i === n - 1, cx = cols === 1 || last ? W / 2 : W / 2 + (i % 2 ? 1 : -1) * 200, top = y + Math.floor(i / cols) * step;
+        c.save(); TL.rr(c, cx - pw / 2, top, pw, ph, 14); c.clip(); c.fillStyle = '#4757ff'; c.fillRect(cx - pw / 2, top, pw, ph);
+        if (pics[i]) { var k = Math.max(pw / pics[i].width, ph / pics[i].height); c.drawImage(pics[i], cx - pics[i].width * k / 2, top + ph / 2 - pics[i].height * k / 2, pics[i].width * k, pics[i].height * k); }
+        c.restore(); c.lineWidth = 5; c.strokeStyle = '#ffffff'; TL.rr(c, cx - pw / 2, top, pw, ph, 14); c.stroke();
+        c.fillStyle = '#ffffff'; fitText(c, films[i].title, 28, pw); c.fillText(films[i].title, cx, top + ph + 26);
+      }
+      c.fillStyle = '#fff3c9'; c.font = '800 24px Nunito, sans-serif'; c.fillText(films.length > n ? 'and ' + (films.length - n) + ' more. Made with ToonyLoony' : 'Made with ToonyLoony', W / 2, H - 84);
+      return cv;
+    });
+  };
+  TL.saveShowPoster = function (show) {
+    return TL.drawShowPoster(document.createElement('canvas'), show).then(function (cv) { return new Promise(function (ok, no) { cv.toBlob(function (b) { if (!b) return no(new Error('The poster couldn\'t be made.')); TL.download(b, TL.safeName(show.title) + '-poster.png'); ok(true); }, 'image/png'); }); });
+  };
+  TL.ticketsHtml = function (show) {
+    var day = TL.room.day(show.expires) + ', ' + TL.room.time(show.expires), code = String(show.code || '').replace(/(.{4})(?=.)/g, '$1-'), one = '<div class="t"><div><h2>' + esc(show.title) + '</h2><p>' + esc(show.note || 'Admit the whole family') + '</p><p class="u">toonyloony.com/#premiere/' + esc(code) + '</p><p class="s">On show until ' + esc(day) + '. For families only: please don\'t pass it on.</p></div><b>ADMIT<br>ONE<br>FAMILY</b></div>';
+    return paper(show.title + ' tickets', 'en', '.g{display:grid;grid-template-columns:1fr 1fr;gap:7mm 6mm}.t{display:flex;border:2px dashed ' + INK + ';border-radius:10px;break-inside:avoid;min-height:58mm}.t div{flex:1;min-width:0;padding:5mm}.t h2{font:400 19px/1.1 "Lilita One",Arial,sans-serif;margin:0 0 5px;overflow-wrap:anywhere}.t p{margin:0 0 6px}.t .u{font-weight:800;overflow-wrap:anywhere}.t .s{font-size:9.5px}.t b{display:grid;place-items:center;text-align:center;width:21mm;border-left:2px dashed ' + INK + ';font:400 14px/1.4 "Lilita One",Arial,sans-serif;background:#ffc532;border-radius:0 8px 8px 0}', '<div class="g">' + new Array(9).join(one) + '</div>');
+  };
+  TL.printTickets = function (show) { return TL.printHtml(TL.ticketsHtml(show), 'Tickets to print'); };
+
+  /* ---- story cards. cards = [{kind: 0 | 1 | 2, text, pic (url) or emoji}], words = [Who, Where, What goes wrong] */
+  TL.cardsHtml = function (cards, words, lang) {
+    var col = ['#4757ff', '#0f8a4a', '#c2410c'];
+    return paper('Story cards', lang, '@page{margin:9mm}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.c{border:2.5px solid;border-radius:10px;height:64mm;display:flex;flex-direction:column;overflow:hidden;break-inside:avoid;text-align:center}.c b{color:#fff;font:400 14px/1 "Lilita One",Arial,sans-serif;padding:7px}.c div{flex:1;min-height:0;display:grid;place-items:center;font-size:54px}.c img{max-width:92%;max-height:41mm;object-fit:contain;border-radius:6px}.c p{margin:0;padding:4px 8px 9px;font:800 13px/1.2 Nunito,Arial,sans-serif}', '<div class="g">' + cards.map(function (k) {
+      return '<div class="c" style="border-color:' + col[k.kind] + '"><b style="background:' + col[k.kind] + '">' + esc(words[k.kind]) + '</b><div>' + (k.pic ? '<img alt="" src="' + k.pic + '">' : esc(k.emoji)) + '</div><p>' + esc(k.text) + '</p></div>'; }).join('') + '</div>');
+  };
+  TL.printCards = function (cards, words, lang) { return TL.printHtml(TL.cardsHtml(cards, words, lang), 'Story cards to print'); };
+
+  TL.noindex = function (on) {
+    var m = document.querySelector('meta[name="robots"][data-room]');
+    if (on && !m) { m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex, nofollow, noarchive'; m.setAttribute('data-room', ''); document.head.appendChild(m); }
+    if (!on && m) m.remove();
   };
 })();

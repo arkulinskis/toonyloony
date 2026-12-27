@@ -97,6 +97,63 @@
   };
   TL.local = local;
 
+  /* ------------------------------------------------------------------ the bin: deleted characters, movies and scenes wait here
+     for BIN_DAYS, in this browser (also for members: the account's copy is really deleted, this one can put it back).
+       TL.bin.put(kind, doc, why)   kind 'char' | 'movie' | 'scene' (a scene keeps the movie it came from: {movie: id, movieName, at, scene})
+       TL.bin.list()                newest first: [{id, kind, name, thumb, at, why, doc}]
+       TL.bin.restore(id)           back where it was (a taken id gets a new one); resolves the entry
+       TL.bin.empty(id)             throw one (or everything) away for good */
+  var BIN_DAYS = 30, BIN_MAX = 60;
+  TL.bin = {
+    DAYS: BIN_DAYS,
+    put: function (kind, doc, why) {
+      var e = { id: TL.uid('z'), kind: kind, name: doc.name || 'No name', thumb: doc.thumb || null, at: new Date().toISOString(), why: why || '', doc: TL.clone(doc) };
+      return local.put('bin', e).then(function () { return TL.bin.list(); }).then(function () { return e.id; });
+    },
+    list: function () {
+      return local.all('bin').then(function (all) {
+        all.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+        var old = all.filter(function (e, i) { return i >= BIN_MAX || Date.now() - Date.parse(e.at) > BIN_DAYS * 864e5; });
+        return Promise.all(old.map(function (e) { return local.del('bin', e.id); })).then(function () { return all.filter(function (e) { return old.indexOf(e) < 0; }); });
+      });
+    },
+    restore: function (id) {
+      return local.get('bin', id).then(function (e) {
+        if (!e) return null;
+        var d = TL.clone(e.doc), p;
+        if (e.kind === 'scene') p = TL.store.getMovie(d.movie).then(function (r) {
+          if (!r) throw Object.assign(new Error('The movie this scene was in isn\'t here any more. Bring back the movie first.'), { uiApi: true });
+          var parts = TL.splitMovie(r.movie);
+          if (parts.scenes.length >= TL.MAX_SCENES) throw Object.assign(new Error('That movie is full (' + TL.MAX_SCENES + ' scenes). Take one out first.'), { uiApi: true });
+          parts.scenes.splice(Math.min(d.at, parts.scenes.length), 0, TL.dressScene(d.scene, parts.head));
+          var mv = TL.joinMovie(parts.head, parts.scenes); mv.thumb = r.movie.thumb;
+          return TL.store.saveMovie(mv);
+        });
+        else p = (e.kind === 'char' ? TL.store.getChar(d.id) : TL.store.getMovie(d.id)).then(function (x) {
+          if (x) { d.id = TL.uid(e.kind === 'char' ? 'c' : 'm'); d.name = (d.name + ' (from the bin)').slice(0, 60); }
+          e.back = d.id;
+          return e.kind === 'char' ? TL.store.saveChar(d) : TL.store.saveMovie(d);
+        });
+        return p.then(function () { return local.del('bin', id); }).then(function () { return e; });
+      });
+    },
+    empty: function (id) { return id ? local.del('bin', id) : local.all('bin').then(function (all) { return Promise.all(all.map(function (e) { return local.del('bin', e.id); })); }); }
+  };
+
+  /* Undo that survives a reload: the last steps of each movie, character or set of moves, in this browser.
+       TL.steps.get(key) -> {hist: [strings], future: [strings], now} or null; TL.steps.put(key, ...) keeps the newest ones */
+  var STEP_KEEP = 25, STEP_BYTES = 6e6, STEP_DOCS = 12;
+  TL.steps = {
+    get: function (key) { return local.get('steps', key).then(function (r) { return r || null; }, function () { return null; }); },
+    put: function (key, hist, future, now) {
+      function cut(a) { var out = [], n = 0; for (var i = a.length - 1; i >= 0 && out.length < STEP_KEEP; i--) { n += a[i].length; if (n > STEP_BYTES) break; out.unshift(a[i]); } return out; }
+      return local.put('steps', { id: key, at: new Date().toISOString(), hist: cut(hist), future: cut(future || []), now: now || '' }).then(function () { return local.all('steps'); }).then(function (all) {
+        all.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+        return Promise.all(all.slice(STEP_DOCS).map(function (r) { return local.del('steps', r.id); }));
+      }).catch(function (e) { console.warn('undo steps', e); });  // a full device: undo still works until the page closes
+    }
+  };
+
   function charSummary(d) { return { id: d.id, name: d.name, thumb: d.thumb || null, anims: (d.anims || []).length, starter: d.starter || '', custom: !!d.custom, updated: d.updated || null }; }
   function movieSummary(d) {
     var all = TL.movieScenes(d), sum = function (fn) { return all.reduce(function (n, s) { return n + fn(s); }, 0); };
@@ -152,7 +209,7 @@
       return UI.api('asset_list').then(function (r) { return indexAssets(r.assets.map(serverAsset)); });
     },
     addAsset: function (blob, meta) {
-      var rec = { id: TL.uid('a'), kind: meta.kind, name: meta.name || 'My file', dur: meta.dur || 0, size: blob.size, mime: blob.type, created: new Date().toISOString() };
+      var rec = { id: /^a_[a-z0-9]{6,32}$/.test(meta.id || '') ? meta.id : TL.uid('a'), kind: meta.kind, name: meta.name || 'My file', dur: meta.dur || 0, size: blob.size, mime: blob.type, created: new Date().toISOString() };
       if (TL.guest()) {
         if (blob.size > 8e6) return Promise.reject(Object.assign(new Error('That file is too big (the limit is 8 MB).'), { uiApi: true }));
         rec.blob = blob;

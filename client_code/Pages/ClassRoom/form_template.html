@@ -1,0 +1,63 @@
+<anvil-form layout="ToonyLoony.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cl-page">
+      <div anvil:name="found_part">
+        <a class="ui-btn ghost sm" href="#classes"><i class="ic ic-back"></i>Your classes</a>
+        <header class="cl-board">
+          <div class="cl-board-t">
+            <h1 anvil:dom-node="name"></h1>
+            <p class="cl-code-line">toonyloony.com/#join</p>
+            <p class="cl-codebig" anvil:dom-node="code"></p>
+          </div>
+          <div class="cl-board-b">
+            <anvil-component type="Button" name="board_button" prop:text="Show it on the board" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+            <anvil-component type="Button" name="door_button" prop:text="Close the door" prop:role='["btn", "cl-chalk"]'></anvil-component>
+            <anvil-component type="Label" name="door_label"></anvil-component>
+            <anvil-component type="Button" name="code_button" prop:text="New code" prop:role='["btn", "btn-sm", "cl-chalk"]'></anvil-component>
+          </div>
+        </header>
+        <anvil-component type="Label" name="erase_label" prop:role='["cl-erase"]'></anvil-component>
+
+        <section class="cl-sec">
+          <h2>Children</h2>
+          <anvil-component type="Label" name="children_note"></anvil-component>
+          <div class="cl-children"><anvil-component type="RepeatingPanel" name="children_panel" prop:item_template="ToonyLoony.Items.ChildChip" prop:role='["contents"]'></anvil-component></div>
+          <div class="ui-row cl-grouprow" anvil:name="group_row">
+            <label for="cl-size">Shuffle everybody</label><anvil-component type="DropDown" name="size_drop"></anvil-component>
+            <anvil-component type="Button" name="groups_button" prop:text="Make groups" prop:role='["btn", "btn-sm"]'></anvil-component>
+          </div>
+        </section>
+
+        <section class="cl-sec">
+          <div class="cl-sechead"><h2>Films</h2><anvil-component type="Button" name="zip_button" prop:text="Download everything (.zip)" prop:role='["btn", "btn-primary", "ic-download"]'></anvil-component></div>
+          <anvil-component type="Label" name="films_note"></anvil-component>
+          <anvil-component type="Label" name="pairs_label" prop:role='["fine-print"]'></anvil-component>
+          <div class="cl-films"><anvil-component type="RepeatingPanel" name="films_panel" prop:item_template="ToonyLoony.Items.ClassFilm" prop:role='["contents"]'></anvil-component></div>
+        </section>
+
+        <section class="cl-sec">
+          <div class="cl-sechead"><h2>Premiere for the families</h2><anvil-component type="Button" name="premiere_button" prop:text="Tick films first" prop:role='["btn", "btn-primary"]'></anvil-component></div>
+          <p>A cinema page with a poster and tickets. The link stops by itself, search engines are told to stay away, and names are off unless you switch them on.</p>
+          <div class="nd-rows gu-rows"><anvil-component type="RepeatingPanel" name="premieres_panel" prop:item_template="ToonyLoony.Items.PremiereRow" prop:role='["contents"]'></anvil-component></div>
+        </section>
+
+        <section class="cl-sec">
+          <h2>What may travel</h2>
+          <div class="cl-switch"><div><b>Recorded voices, sounds and music</b><anvil-component type="Label" name="voices_label" prop:role='["fine-print"]'></anvil-component></div><anvil-component type="Button" name="voices_button" prop:text="Switch on" prop:role='["btn", "btn-sm"]'></anvil-component></div>
+          <div class="cl-switch"><div><b>Own pictures and paper characters</b><anvil-component type="Label" name="pictures_label" prop:role='["fine-print"]'></anvil-component></div><anvil-component type="Button" name="pictures_button" prop:text="Switch on" prop:role='["btn", "btn-sm"]'></anvil-component></div>
+          <div class="ui-row">
+            <anvil-component type="Button" name="settings_button" prop:text="Class settings" prop:role='["btn"]'></anvil-component>
+            <a class="ui-btn ghost" href="#school-privacy">What is stored exactly?</a>
+            <anvil-component type="Button" name="erase_button" prop:text="Erase the class now" prop:role='["btn", "btn-danger"]'></anvil-component>
+          </div>
+        </section>
+      </div>
+      <div class="ui-empty" anvil:name="missing_part">
+        <span class="ui-empty-emoji" aria-hidden="true">🧹</span><h1 class="cl-small">This class isn't here</h1>
+        <p>Its day came and everything in it was erased, or the address isn't yours.</p>
+        <a class="ui-btn primary" href="#classes">Your classes</a>
+      </div>
+      <anvil-component type="Timer" name="news_timer" prop:interval="8"></anvil-component>
+    </div>
+  </anvil-block>
+</anvil-form>

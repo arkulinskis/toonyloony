@@ -1,0 +1,30 @@
+<anvil-form layout="ToonyLoony.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap cl-join">
+      <div class="cl-door" aria-hidden="true"><i></i><b>🎭</b></div>
+      <div>
+        <div anvil:name="have_part" class="cl-have"><anvil-component type="Label" name="have_label"></anvil-component><a class="ui-btn primary" href="#myclass">Go to the class</a></div>
+        <div anvil:name="code_part">
+          <h1>Join your class</h1>
+          <p class="lp-lead">Your teacher has a code. Type it here, big or small letters are fine.</p>
+          <label class="ui-field cl-code"><span>Class code</span><anvil-component type="TextBox" name="code_box" prop:placeholder="BCDF-2345"></anvil-component></label>
+          <anvil-component type="Button" name="code_button" prop:text="Open the door" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+        </div>
+        <div anvil:name="name_part">
+          <h1>Hello, <span class="cl-roomname" anvil:dom-node="room"></span>!</h1>
+          <ul class="cl-facts">
+            <li>Your teacher sees the films you hand in, and so does your own group.</li>
+            <li><anvil-component type="Label" name="voice_label"></anvil-component></li>
+            <li><anvil-component type="Label" name="erase_label"></anvil-component></li>
+          </ul>
+          <label class="ui-field"><span>Your first name, or an animal name</span><anvil-component type="TextBox" name="name_box" prop:placeholder="Mia, or Blue Otter"></anvil-component></label>
+          <div class="ui-row">
+            <anvil-component type="Button" name="join_button" prop:text="Come in" prop:role='["btn", "btn-yellow", "btn-lg"]'></anvil-component>
+            <anvil-component type="Button" name="animal_button" prop:text="🐾 Give me an animal" prop:role='["btn"]'></anvil-component>
+          </div>
+          <p class="small muted">No last name, no email, no password.</p>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

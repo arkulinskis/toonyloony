@@ -1,0 +1,12 @@
+<div class="ui dlg">
+  <anvil-component type="Label" name="title_label" prop:text="Make a film together" prop:role='["dlg-title"]'></anvil-component>
+  <p>You do your part, then pass the film. Your partner does theirs and passes it back. As often as you like.</p>
+  <label class="ui-field"><span>Which movie?</span><anvil-component type="DropDown" name="movie_drop"></anvil-component></label>
+  <label class="ui-field"><span>With whom?</span><anvil-component type="DropDown" name="mate_drop"></anvil-component></label>
+  <label class="ui-field"><span>What do you do?</span><anvil-component type="DropDown" name="role_drop"></anvil-component></label>
+  <anvil-component type="Label" name="voice_note" prop:text="Recorded voices are off in this class, so they don't travel. Speech bubbles and Toony talk do!" prop:role='["fine-print"]'></anvil-component>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn", "btn-ghost"]'></anvil-component>
+    <anvil-component type="Button" name="ok_button" prop:text="Pass it on" prop:role='["btn", "btn-primary"]'></anvil-component>
+  </div>
+</div>
