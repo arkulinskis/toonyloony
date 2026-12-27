@@ -87,7 +87,7 @@ tools/              check.py, assets.py, build_icons.py, make_icons.py, ui_test.
 ```
 
 **Classes (rules):** children never get an account; they prove who they are with {key, uid, secret} kept in the browser. Every function
-in ClassRoom.py goes through `_mine` (teacher) or `_who` (child): keep it that way for new ones. If you store anything new about a class, change
+in ClassRoom.py goes through `_mine` (teacher) or `_child` (child): keep it that way for new ones. If you store anything new about a class, change
 `school_facts.py` too: `test_school_page.py` compares it with the tables. Never add contact between groups, counts of likes, or prices for children.
 
 **Leaving an editor:** `TL.editorSave` holds the open editor's save; `TL.store.home/chars` wait for it through `TL.flush()`.
