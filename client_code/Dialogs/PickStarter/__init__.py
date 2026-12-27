@@ -14,5 +14,8 @@ class PickStarter(PickStarterTemplate):
                                      for s in tl.py_value(tl.TL.STARTERS)]
         self.starters_panel.add_event_handler("x-pick", self._pick)
 
+    def paper_click(self, event):
+        self.raise_event("x-close-alert", value=None)
+
     def _pick(self, key, **event_args):
         self.raise_event("x-close-alert", value=key)

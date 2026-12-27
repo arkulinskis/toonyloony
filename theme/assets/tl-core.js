@@ -171,6 +171,7 @@
   /* ------------------------------------------------------------------ TL.store: the same calls for guests and members */
   TL.assetIndex = {};
   function indexAssets(list) { list.forEach(function (a) { TL.assetIndex[a.id] = a; }); return list; }
+  function cutReady(chars) { return (TL.loadPaper ? TL.loadPaper(chars) : Promise.resolve()).then(function () { return chars; }); }  // paper characters: their picture first
   TL.store = {
     home: function () {
       if (TL.guest()) return Promise.all([local.all('char'), local.all('movie')]).then(function (r) {
@@ -179,13 +180,13 @@
       return UI.api('toons_home');
     },
     chars: function () {
-      if (TL.guest()) return local.all('char').then(function (l) { return l.sort(newest); });
-      return UI.api('chars_full').then(function (r) { return r.chars; });
+      if (TL.guest()) return local.all('char').then(function (l) { return cutReady(l.sort(newest)); });
+      return UI.api('chars_full').then(function (r) { return cutReady(r.chars); });
     },
     getChar: function (id) {
       if (TL.isPreset(id)) return Promise.resolve(TL.clone(TL.PRESETS[id]));
-      if (TL.guest()) return local.get('char', id);
-      return UI.api('char_get', id).then(function (r) { return r.char; }, function (e) { if (e.expected) return null; throw e; });
+      if (TL.guest()) return local.get('char', id).then(function (c) { return cutReady([c]).then(function () { return c; }); });
+      return UI.api('char_get', id).then(function (r) { return cutReady([r.char]).then(function () { return r.char; }); }, function (e) { if (e.expected) return null; throw e; });
     },
     saveChar: function (doc, quiet) {
       doc.updated = new Date().toISOString();

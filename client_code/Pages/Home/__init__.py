@@ -44,7 +44,10 @@ class Home(HomeTemplate):
         self.import_label.text = "You made %s as a guest on this device. Move them into your account?" % state.plural(left, "toon")
         self.counts = {"movies": len(movies), "chars": len(tl.py_value(home.chars) or [])}
         self._draw_safe()
-        self.new_movie_small.visible = bool(movies)
+        mine = tl.TL.room.me()
+        self.dom_nodes["class_link"].setAttribute("href", "#myclass" if mine else "#join")
+        self.dom_nodes["class_link"].textContent = ("Your class: %s" % (mine.room or "open it")) if mine else "I have a class code"
+        self.bin_link.visible = len(tl.TL.bin.list()) > 0
         self.movies_panel.items = movies
         cast = []
         for c in list(chars)[:5]:
@@ -155,9 +158,9 @@ class Home(HomeTemplate):
     def new_movie_button_click(self, **event_args):
         self._new_movie()
 
-    @handle("new_movie_small", "click")
-    def new_movie_small_click(self, **event_args):
-        self._new_movie()
+    def bin_click(self, event):
+        if tl.open_bin():
+            self.load()
 
     def new_movie_click(self, event):
         self._new_movie()
@@ -197,6 +200,8 @@ class Home(HomeTemplate):
                 r.movie.name = name
                 tl.attempt(lambda: tl.TL.store.saveMovie(r.movie))
                 self.load()
+        elif what == "sequel":
+            tl.sequel(movie_id)
         elif what == "poster":
             f = tl.attempt(lambda: tl.TL.ownFilm(movie_id))
             if f is not None and tl.attempt(lambda: tl.TL.savePoster(f.movie, f.chars)):
@@ -212,8 +217,8 @@ class Home(HomeTemplate):
             state.toast("Copied!", "ok")
             self.load()
         elif what == "delete":
-            if confirm("The movie goes away for good. Your characters and sounds stay.", title='Delete "%s"?' % item.get("name"),
-                       buttons=[("Cancel", False), ("Delete", True)], role="app-dialog"):
-                tl.attempt(lambda: tl.TL.store.delMovie(movie_id))
-                state.toast("Deleted")
+            if not item.get("shared") or confirm("Its link stops working. If you bring the movie back, you can share it again with a new link.",
+                                                  title='Put "%s" in the bin?' % item.get("name"), buttons=[("Cancel", False), ("Into the bin", True)], role="app-dialog"):
+                if tl.attempt(lambda: tl.TL.toBin("movie", movie_id)) is not None:
+                    state.toast("In the bin. It waits there for %d days." % int(tl.TL.bin.DAYS))
                 self.load()

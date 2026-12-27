@@ -145,7 +145,7 @@
   function partRadius(sv, ch, L) {
     var k = sv.b.kind;
     if (k === 'prop') { var bx = TL.propBox(ch), s = L.size || 1; return Math.hypot(bx[0], bx[1]) / 2 * s * 1.35 + 30; }
-    if (k === 'head') return sv.len * 1.08 * 1.7 + 30;
+    if (k === 'head') return Math.max(sv.len * 1.08 * 1.7, ch.paper ? sv.w * 1.5 : 0) + 30;
     return sv.len / 2 + Math.max(sv.w, 20) * 1.9 + 46;
   }
   function centreOf(sv) { return sv.b.kind === 'prop' ? 0 : sv.len / 2; }
@@ -271,7 +271,7 @@
   /* ------------------------------------------------------------------ the part cache */
   var parts = new Map(), lookKeys = new WeakMap(), MAX_PARTS = 500;
   function charKey(ch) {
-    var json = JSON.stringify(ch.look || {}) + '|' + (ch.bones || []).map(function (b) { return b.id + ':' + b.len + ':' + b.w + ':' + (b.part || '') + ':' + (b.col || ''); }).join(',');
+    var json = JSON.stringify(ch.look || {}) + '|' + (ch.bones || []).map(function (b) { return b.id + ':' + b.len + ':' + b.w + ':' + (b.part || '') + ':' + (b.col || ''); }).join(',') + (ch.paper && TL.paperKey ? '|' + TL.paperKey(ch) : '');
     var m = lookKeys.get(ch);
     if (m && m.json === json) return m.key;
     var key = (ch.id || 'x') + '#' + TL.hash(json);
@@ -709,7 +709,7 @@
     list.forEach(function (it, ai) {
       var a = it.a, st = it.st, ch = TL.charFor(chars, a.char), anim = TL.findAnim(ch, st.anim);
       var pose = Object.assign({}, TL.animPose(ch, anim, st.local, st.speed), { t: t }), s = a.s || 1, flip = st.f < 0;
-      var L = Object.assign({}, TL.DEFAULT_LOOK, ch.look || {}), ck = charKey(ch);
+      var L = Object.assign({}, TL.DEFAULT_LOOK, ch.look || {}), ck = charKey(ch); if (ch.paper) L._paper = ch;
       var face = { mouth: TL.mouthAt ? TL.mouthAt(movie, a.id, t) : 0, blink: blink(a.id, t), t: t };
       var air = TL.isAir && TL.isAir(ch), foot = TL.footY(ch) * s;
       var fy = Math.max(FOLD + 8, air ? Math.max(st.y + foot, 600) : st.y + foot);

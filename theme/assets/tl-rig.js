@@ -739,6 +739,7 @@
   TL.drawChar = function (ctx, ch, pose, o) {
     o = o || {};
     var L = Object.assign({}, TL.DEFAULT_LOOK, ch.look || {}), st = { mouth: o.mouth || 0, blink: o.blink || 0, t: o.t || 0 };
+    if (ch.paper) L._paper = ch;  // cut out of a real drawing (tl-paper.js)
     pose = Object.assign({}, pose || {}, { t: o.t || 0 });
     var solved = TL.solve(ch, pose).slice().sort(function (a, b) { return (a.b.z || 0) - (b.b.z || 0); });
     ctx.save();
@@ -764,6 +765,7 @@
   /* One part in its own bone frame (the bone runs along +x from 0,0). L: the full look, st: {mouth, blink, t},
      segI: which caterpillar segment (they alternate colours). drawChar and the 3D engine (tl-3d.js) both use it. */
   TL.drawPart = function (ctx, sv, L, st, segI) {
+    if (L._paper && TL.drawPaper && TL.drawPaper(ctx, sv, L._paper, st)) return;
     var b = sv.b, back = b.side === 'back';
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 3.2; ctx.strokeStyle = INK;
     if (b.kind === 'torso') drawTorso(ctx, sv, L, st.t);

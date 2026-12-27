@@ -75,6 +75,7 @@
           out.films.push({ movie: m, chars: chars });
         });
         if (!d.movies.length) out.bad.push(f.name);
+        return TL.loadPaper(d.chars);
       }).catch(function () { out.bad.push(f.name); });
     }, Promise.resolve()).then(function () { return out; });
   };

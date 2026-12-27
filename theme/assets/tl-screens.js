@@ -19,21 +19,24 @@
   var COLOR_NAMES = { quad: { skin: 'Fur', shirt: 'Body', pants: 'Legs' }, worm: { skin: 'Head', shirt: 'Body', accent: 'Stripes' }, prop: { accent: 'Main colour', shirt: 'Second colour' } };
 
   UI.page('build', { title: 'Build a character' }, function (view, ctx) {
-    var id = ctx.args[0], ch = null, tab = 'head', anim = 'idle', raf = 0, saveT = 0, dirty = false, cv = null;
+    var id = ctx.args[0], ch = null, tab = 'head', anim = 'idle', raf = 0, saveT = 0, dirty = false, cv = null, steps = null;
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:420px"></div></div>';
 
-    function tabs() { return TABS[ch.rig] || TABS.biped; }
+    function tabs() { var all = TABS[ch.rig] || TABS.biped; return ch.paper ? all.filter(function (t) { return t[0] === 'extras' || t[0] === 'size'; }) : all; }
     function draw() {
       view.innerHTML = '<div class="ui-wrap"><div class="bd-top"><a class="ui-btn ghost" href="#cast" data-go="cast">' + UI.icon('back') + 'Cast</a>' +
         '<input type="text" data-name maxlength="40" value="' + esc(ch.name) + '" aria-label="Character name"><span class="saved" data-saved>Saved ✓</span><span class="ui-spacer"></span>' +
-        '<button class="ui-btn" data-dice>' + UI.icon('dice') + 'Surprise me</button><button class="ui-btn primary" data-animate>' + UI.icon('move') + 'Moves</button></div>' +
+        '<button class="ui-btn st-undo" data-undo title="Undo (Ctrl+Z)">' + UI.icon('undo') + 'Undo</button><button class="ui-btn icon" data-redo title="Redo" aria-label="Redo">' + UI.icon('redo') + '</button>' +
+        (ch.paper ? '<a class="ui-btn" href="#paper/' + esc(ch.id) + '">📍 Joints</a>' : '<button class="ui-btn" data-dice>' + UI.icon('dice') + 'Surprise me</button>') + '<button class="ui-btn primary" data-animate>' + UI.icon('move') + 'Moves</button><button class="ui-btn ghost icon" data-bin title="Put in the bin" aria-label="Put in the bin">' + UI.icon('trash') + '</button></div>' +
         '<div class="bd-grid"><div class="ui-card bd-stage"><canvas width="840" height="840" data-cv aria-label="' + esc(ch.name) + '"></canvas>' +
         '<div class="tl-chips" data-anims>' + ch.anims.slice(0, 8).map(function (a) { return '<button class="tl-chip' + (a.id === anim ? ' on' : '') + '" data-anim="' + esc(a.id) + '"><span class="em">' + TL.animEmoji(a) + '</span>' + esc(a.name) + '</button>'; }).join('') + '</div></div>' +
         '<div class="ui-card bd-panel"><div class="bd-tabs" role="tablist">' + tabs().map(function (t) { return '<button class="tl-chip' + (t[0] === tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div data-body></div></div></div></div>';
       cv = view.querySelector('[data-cv]');
-      drawTab();
+      drawTab(); undoBtns();
     }
+    function undoBtns() { var u = view.querySelector('[data-undo]'); if (!u || !steps) return; u.disabled = !steps.can(); view.querySelector('[data-redo]').hidden = !steps.canRedo(); }
+    function back(which) { if (!steps[which]()) return; dirty = true; draw(); changed(false, true); }
     function drawTab() {
       var body = view.querySelector('[data-body]'), t = tabs().filter(function (x) { return x[0] === tab; })[0] || tabs()[0], L = ch.look;
       if (t[2]) {
@@ -57,12 +60,14 @@
           }).join('') + '<input type="color" data-custom="' + s[0] + '" value="' + esc(L[s[0]]) + '" aria-label="Pick any colour"></div></div>';
         }).join('') + '</div>';
       } else if (tab === 'size') {
-        body.innerHTML = '<div class="bd-sizes">' + TL.SIZES.filter(function (s) { if (ch.rig === 'prop') return s[0] === 'size'; return ch.rig === 'biped' || (s[0] !== 'arm' && (ch.rig !== 'worm' || s[0] !== 'leg')); }).map(function (s) {
+        body.innerHTML = '<div class="bd-sizes">' + TL.SIZES.filter(function (s) { if (ch.rig === 'prop' || ch.paper) return s[0] === 'size'; return ch.rig === 'biped' || (s[0] !== 'arm' && (ch.rig !== 'worm' || s[0] !== 'leg')); }).map(function (s) {
           return '<label class="tl-range"><span>' + esc(s[1]) + '</span><input type="range" min="' + s[2] + '" max="' + s[3] + '" step="0.01" value="' + (L[s[0]] || 1) + '" data-size="' + s[0] + '"><output>' + Math.round((L[s[0]] || 1) * 100) + '%</output></label>';
         }).join('') + '<button type="button" class="ui-btn sm" data-sizereset style="justify-self:start">Back to normal</button></div>';
       }
     }
-    function changed(redrawTab) {
+    function changed(redrawTab, undone) {
+      if (steps && !undone) steps.changed();
+      undoBtns();
       dirty = true; ch.updated = new Date().toISOString();
       var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Saving...';
       clearTimeout(saveT); saveT = setTimeout(save, 700);
@@ -70,7 +75,7 @@
     }
     function save() {
       if (!dirty) return Promise.resolve();
-      dirty = false; ch.thumb = TL.charThumb(ch);
+      dirty = false; ch.thumb = TL.charThumb(ch); if (steps) steps.keep();
       return TL.store.saveChar(ch, true).then(function () { var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Saved ✓'; },
         function (e) { dirty = true; var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Not saved!'; throw e; });
     }
@@ -101,6 +106,14 @@
       var an = e.target.closest('[data-anim]');
       if (an) { anim = an.getAttribute('data-anim'); view.querySelectorAll('[data-anim]').forEach(function (y) { y.classList.toggle('on', y === an); }); return; }
       if (e.target.closest('[data-sizereset]')) { TL.SIZES.forEach(function (s) { ch.look[s[0]] = 1; }); changed(true); return; }
+      if (e.target.closest('[data-undo]')) { back('undo'); return; }
+      if (e.target.closest('[data-redo]')) { back('redo'); return; }
+      if (e.target.closest('[data-bin]')) {
+        UI.confirm({ title: 'Put ' + ch.name + ' in the bin?', text: 'You can bring them back for ' + TL.bin.DAYS + ' days: see Your cast. Until then a stand-in plays their part in your movies.', ok: 'Into the bin', danger: true }).then(function (yes) {
+          if (!yes) return; clearTimeout(saveT); return save().then(function () { return TL.toBin('char', ch.id); }).then(function () { UI.toast('🗑️ ' + ch.name + ' is in the bin.'); UI.go('cast'); });
+        }).catch(function (x) { UI.toast((x && x.message) || 'That didn\'t work.', 'error'); });
+        return;
+      }
       if (e.target.closest('[data-dice]')) { TL.randomLook(ch); changed(true); TL.confetti(e.clientX, e.clientY); return; }
       if (e.target.closest('[data-animate]')) { save().then(function () { UI.go('animate', ch.id); }); return; }
       if (e.target === cv) {
@@ -128,9 +141,12 @@
       : TL.store.getChar(id)).then(function (c) {
       if (!c) { view.innerHTML = '<div class="ui-wrap"><div class="ui-empty">' + UI.icon('smile') + '<h3>Character not found</h3><p>It may have been deleted.</p><a class="ui-btn" href="#cast" data-go="cast">Back to your cast</a></div></div>'; return; }
       ch = c; ch.look = Object.assign({}, TL.DEFAULT_LOOK, ch.look || {}); if (!tabs().some(function (x) { return x[0] === tab; })) tab = tabs()[0][0];
+      steps = TL.undoer({ key: 'look:' + ch.id, get: function () { return { look: ch.look, bones: ch.bones }; }, set: function (d) { ch.look = d.look; ch.bones = d.bones; }, ready: undoBtns });
       draw(); raf = requestAnimationFrame(tick);
     });
-    return { ready: ready, destroy: function () { cancelAnimationFrame(raf); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
+    function away() { if (document.hidden && dirty && ch) save().catch(function () {}); }
+    document.addEventListener('visibilitychange', away);
+    return { ready: ready, destroy: function () { document.removeEventListener('visibilitychange', away); cancelAnimationFrame(raf); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
   });
 })();
 /* ===== animate ===== */
@@ -141,7 +157,7 @@
   var clipboard = null;
 
   UI.page('animate', { title: 'Moves' }, function (view, ctx) {
-    var ch = null, anim = null, f = 0, playing = false, onion = true, raf = 0, drag = null, sel = null, saveT = 0, dirty = false, cv = null, t0 = 0, lastPose = null;
+    var ch = null, anim = null, f = 0, playing = false, onion = true, raf = 0, drag = null, sel = null, saveT = 0, dirty = false, cv = null, t0 = 0, lastPose = null, steps = null, help = null;
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:420px"></div></div>';
 
     function place() {
@@ -160,7 +176,7 @@
 
     function drawPage() {
       view.innerHTML = '<div class="ui-wrap"><div class="an-top"><a class="ui-btn ghost" href="#build/' + esc(ch.id) + '">' + UI.icon('back') + 'Looks</a>' +
-        '<h1>' + esc(ch.name) + '\'s moves</h1><span class="saved" data-saved></span></div>' +
+        '<h1>' + esc(ch.name) + '\'s moves</h1><span class="saved" data-saved></span><span class="ui-spacer"></span><button class="ui-btn st-undo" data-undo title="Undo (Ctrl+Z)">' + UI.icon('undo') + 'Undo</button><button class="ui-btn icon" data-redo title="Redo" aria-label="Redo">' + UI.icon('redo') + '</button></div>' +
         '<div class="an-grid"><div class="ui-card an-list" data-list></div>' +
         '<div class="ui-card an-main"><p class="an-hint" data-hint></p><canvas class="an-cv" width="1280" height="960" data-cv aria-label="Pose editor"></canvas>' +
         '<div class="an-strip" data-strip></div>' +
@@ -172,8 +188,10 @@
         '<label class="tl-range"><span>Tilt</span><input type="range" min="-180" max="180" step="1" data-tilt><output data-tiltv></output></label>' +
         '<div class="grp" style="display:flex;gap:14px;flex-wrap:wrap"><label class="ui-check"><input type="checkbox" data-loop> Loop</label><label class="ui-check"><input type="checkbox" data-onion> Onion skin 👻</label></div></div></div></div></div>';
       cv = view.querySelector('[data-cv]');
-      drawList(); drawControls();
+      drawList(); drawControls(); undoBtns();
     }
+    function undoBtns() { var u = view.querySelector('[data-undo]'); if (!u || !steps) return; u.disabled = !steps.can(); view.querySelector('[data-redo]').hidden = !steps.canRedo(); }
+    function back(which) { if (!steps[which]()) return; if (playing) setPlaying(false); drawList(); edited(true); }
     function drawList() {
       view.querySelector('[data-list]').innerHTML = '<div class="small muted lbl" style="font-weight:900;letter-spacing:.08em;text-transform:uppercase">Moves</div>' +
         ch.anims.map(function (a) { return '<button class="tl-chip' + (a === anim ? ' on' : '') + '" data-pick="' + esc(a.id) + '"><span class="em">' + TL.animEmoji(a) + '</span>' + esc(a.name) + '<small>' + a.len + 'f</small></button>'; }).join('') +
@@ -248,7 +266,9 @@
       var loc = sv.b.abs || !parent ? world : world - parent.a * 180 / Math.PI;
       k.b[id] = Math.round(((loc + 540) % 360 - 180) * 10) / 10;
     }
-    function edited() {
+    function edited(undone) {
+      if (steps && undone !== true) steps.changed();
+      undoBtns();
       ch.custom = true; dirty = true;
       view.querySelector('[data-saved]').textContent = 'Saving...';
       clearTimeout(saveT); saveT = setTimeout(save, 800);
@@ -256,7 +276,7 @@
     }
     function save() {
       if (!dirty) return Promise.resolve();
-      dirty = false; ch.thumb = TL.charThumb(ch); TL.store_flag('anim', true);
+      dirty = false; ch.thumb = TL.charThumb(ch); TL.store_flag('anim', true); if (steps) steps.keep();
       return TL.store.saveChar(ch, true).then(function () { var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Saved ✓'; },
         function (e) { dirty = true; var s = view.querySelector('[data-saved]'); if (s) s.textContent = 'Not saved!'; throw e; });
     }
@@ -283,6 +303,8 @@
     }
     view.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-undo')) { back('undo'); return; }
+      if (b.hasAttribute('data-redo')) { back('redo'); return; }
       if (b.hasAttribute('data-f')) { f = +b.getAttribute('data-f'); setPlaying(false); return; }
       if (b.hasAttribute('data-pick')) { var a = ch.anims.filter(function (x) { return x.id === b.getAttribute('data-pick'); })[0]; if (a) choose(a); return; }
       if (b.hasAttribute('data-play')) { setPlaying(!playing); return; }
@@ -307,7 +329,7 @@
       if (b.hasAttribute('data-dupe')) { var c = TL.clone(anim); c.id = TL.uid('a'); c.name = (anim.name + ' 2').slice(0, 30); ch.anims.push(c); choose(c); edited(); return; }
       if (b.hasAttribute('data-delanim')) {
         if (ch.anims.length < 2) return UI.toast('A character needs at least one move.');
-        UI.confirm({ title: 'Delete "' + anim.name + '"?', text: 'Movies that use it will use another move instead.', ok: 'Delete', danger: true }).then(function (yes) {
+        UI.confirm({ title: 'Delete "' + anim.name + '"?', text: 'Movies that use it will use another move instead. (Undo brings it back.)', ok: 'Delete', danger: true }).then(function (yes) {
           if (!yes) return; ch.anims.splice(ch.anims.indexOf(anim), 1); choose(ch.anims[0]); edited();
         });
         return;
@@ -319,7 +341,7 @@
     });
     view.addEventListener('input', function (e) {
       if (e.target.matches('[data-fps]')) { anim.fps = +e.target.value; view.querySelector('[data-fpsv]').textContent = anim.fps + '/s'; edited(); }
-      if (e.target.matches('[data-tilt]')) { var k = ensureKey(); k.b.root = +e.target.value; view.querySelector('[data-tiltv]').textContent = e.target.value + '°'; dirty = true; ch.custom = true; clearTimeout(saveT); saveT = setTimeout(save, 800); }
+      if (e.target.matches('[data-tilt]')) { var k = ensureKey(); k.b.root = +e.target.value; view.querySelector('[data-tiltv]').textContent = e.target.value + '°'; dirty = true; ch.custom = true; if (steps) { steps.changed(); undoBtns(); } clearTimeout(saveT); saveT = setTimeout(save, 800); }
     });
     view.addEventListener('change', function (e) {
       if (e.target.matches('[data-loop]')) { anim.loop = e.target.checked; edited(); }
@@ -329,6 +351,7 @@
     function onKey(e) {
       if (e.target.matches('input, textarea, select') || document.querySelector('.ui-modal-wrap')) return;
       if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+      else if ((e.ctrlKey || e.metaKey) && (e.key || '').toLowerCase() === 'z') { e.preventDefault(); back(e.shiftKey ? 'redo' : 'undo'); }
       else if (e.key === 'ArrowRight') { f = (f + 1) % anim.len; setPlaying(false); }
       else if (e.key === 'ArrowLeft') { f = (f - 1 + anim.len) % anim.len; setPlaying(false); }
       else if (e.key === 'k' || e.key === 'K') { ensureKey(); edited(); }
@@ -356,10 +379,18 @@
       ch = c; ch.look = Object.assign({}, TL.DEFAULT_LOOK, ch.look || {});
       if (!ch.anims || !ch.anims.length) ch.anims = TL.starterAnims(ch.rig);
       anim = ch.anims.filter(function (a) { return a.id === ctx.args[1]; })[0] || ch.anims.filter(function (a) { return a.id === 'walk'; })[0] || ch.anims[0];
+      steps = TL.undoer({ key: 'moves:' + ch.id, get: function () { return { anims: ch.anims, on: anim.id, f: f }; }, set: function (d) { ch.anims = d.anims; anim = ch.anims.filter(function (a) { return a.id === d.on; })[0] || ch.anims[0]; f = Math.min(d.f || 0, anim.len - 1); }, ready: undoBtns });
       drawPage(); wire(); raf = requestAnimationFrame(render);
+      help = TL.helper(view, function () {
+        if (playing || steps.can() || !cv) return null;
+        var r = cv.getBoundingClientRect(), p = place(), h = TL.solve(ch, poseNow()).filter(function (s) { return s.b.cap === 'hand' || s.b.cap === 'foot'; }).pop(); if (!h) return null;
+        return { at: [r.left + (p.x + h.ex * p.s) / CW * r.width, r.top + (p.y + h.ey * p.s) / CH * r.height], act: 'drag', by: 60, say: 'Drag a dot to bend a joint.' };
+      });
       view.querySelector('[data-saved]').textContent = 'Saved ✓';
     });
-    return { ready: ready, destroy: function () { cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
+    function away() { if (document.hidden && dirty && ch) save().catch(function () {}); }
+    document.addEventListener('visibilitychange', away);
+    return { ready: ready, destroy: function () { document.removeEventListener('visibilitychange', away); if (help) help.destroy(); cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); clearTimeout(saveT); if (dirty && ch) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); }); } };
   });
 })();
 /* ===== studio ===== */
@@ -373,7 +404,8 @@
     var t = 0, playing = false, rec = null, press = null, sel = null, item = null, tab = 'actor', soundTab = 'sound';
     var tool = 'rec', recRate = UI.store.get('recRate', 1), showPaths = true, hits = [], live = null, moveOff = null;
     var hist = [], future = [], saveT = 0, dirty = false, raf = 0, needs = true, mixer = null, playFrom = 0, playWall = 0, pps = 40;
-    var stage, sctx, wrap, holdT = 0, pointer = null, ro = null, dead = false;
+    var stage, sctx, wrap, holdT = 0, pointer = null, ro = null, dead = false, help = null, played = false;
+    var duo = null;  // "Two of us" on one device: {turn: 'move' | 'voice'}
     /* `movie` is the scene on stage. The whole movie is head (name, shape, song, mission...) + scenes (see tl-reel.js). */
     var head = null, scenes = [], cur = 0, reel = null, editing = null, missionDone = {};
     view.innerHTML = '<div class="st"><div class="ui-skel" style="height:520px"></div></div>';
@@ -416,6 +448,7 @@
       if (!dirty || !movie) return Promise.resolve();
       dirty = false;
       var d = doc(), s0 = scenes[0];
+      TL.steps.put('movie:' + head.id, hist, future, TL.sig(d));  // Undo still works after a reload
       d.thumb = TL.movieThumb(d, chars, Math.min(s0.dur, Math.max(1, TL.movieEnd(s0) * .4)));
       if (scenes.filter(function (s) { return s.actors.length; }).length >= 3) TL.store_flag('story', true);
       drawStrip(); checkMission(d);
@@ -428,11 +461,11 @@
       view.innerHTML = '<div class="st"><div class="st-top"><a class="ui-btn ghost sm" href="#home" data-go="home">' + UI.icon('back') + '<span class="lbl">Toons</span></a>' +
         '<input class="st-title" type="text" data-title maxlength="60" value="' + esc(head.name) + '" aria-label="Movie name"><span class="st-saved" data-saved>Saved ✓</span><span class="ui-spacer"></span>' +
         '<button class="ui-btn sm st-shape" data-a="shape" title="Canvas shape" aria-label="Canvas shape" data-shapebtn></button>' +
-        '<button class="ui-btn icon" data-undo title="Undo (Ctrl+Z)" aria-label="Undo">' + UI.icon('undo') + '</button><button class="ui-btn icon" data-redo title="Redo" aria-label="Redo">' + UI.icon('redo') + '</button>' +
+        '<button class="ui-btn st-undo" data-undo title="Undo (Ctrl+Z)">' + UI.icon('undo') + 'Undo</button><button class="ui-btn icon" data-redo title="Redo" aria-label="Redo">' + UI.icon('redo') + '</button>' +
         '<button class="ui-btn" data-export>' + UI.icon('download') + '<span class="lbl">Video</span></button><button class="ui-btn yellow" data-share>' + UI.icon('share') + '<span class="lbl">Share</span></button></div>' +
         '<div class="st-main"><div class="st-left"><div class="st-strip" data-strip role="group" aria-label="Scenes"></div><div class="st-stagewrap" data-wrap><canvas class="st-stage" data-stage></canvas>' +
         '<div class="st-rec" data-recbadge hidden><i></i>REC <span data-rect></span></div><div class="st-tip" data-tip hidden></div><div class="st-ring" data-ring hidden></div></div>' +
-        '<div class="st-transport"><button class="ui-btn icon" data-home title="Back to the start (Home)" aria-label="Back to the start">⏮</button>' +
+        '<div class="st-duo" data-duo role="status" hidden></div><div class="st-transport"><button class="ui-btn icon" data-home title="Back to the start (Home)" aria-label="Back to the start">⏮</button>' +
         '<button class="ui-btn primary" data-play style="min-width:62px" aria-label="Play this scene">▶</button><button class="ui-btn st-all" data-playall hidden>🎞️ <span class="st-all-t">Whole movie</span></button><span class="st-time" data-time></span><span class="ui-spacer"></span>' +
         '<div class="ui-seg" role="group" aria-label="Tool"><button data-tool="rec">🔴 Record</button><button data-tool="move">✋ Move</button></div>' +
         '<div class="ui-seg" role="group" aria-label="Recording speed"><button data-rate="1">1×</button><button data-rate="0.5" title="Slow-mo: the clock runs at half speed while you record">🐢 ½×</button></div></div>' +
@@ -442,7 +475,42 @@
       sizeStage();
       ro = window.ResizeObserver ? new ResizeObserver(function () { sizeStage(); drawTimeline(); }) : null;
       if (ro) ro.observe(wrap);
-      wireStage(); drawTop(); drawStrip(); drawTimeline(); drawPanel(); tip();
+      drawDuo(); wireStage(); drawTop(); drawStrip(); drawTimeline(); drawPanel(); tip();
+    }
+    /* ---- two of us: one moves, one is the voice, on the same device. After a take the tablet goes to the other one. */
+    function drawDuo() {
+      var el = view.querySelector('[data-duo]'); if (!el) return;
+      el.hidden = !duo; if (!duo) return;
+      el.innerHTML = '<span class="' + (duo.turn === 'move' ? 'on' : '') + '">🕹️ Mover</span><i aria-hidden="true">⇄</i><span class="' + (duo.turn === 'voice' ? 'on' : '') + '">🎙️ Voice</span><b>' + (duo.turn === 'move' ? 'Hold the actor and film.' : 'Now give them words.') + '</b><button class="ui-btn sm" data-a="duoswap">Swap</button><button class="ui-btn sm ghost" data-a="duo">Stop</button>';
+    }
+    function passOn(a, from) {
+      duo.turn = 'voice'; drawDuo();
+      var m = UI.modal('<div class="st-pass"><i aria-hidden="true">🤝</i><h2>Pass it to the voice!</h2><p>What does ' + esc(a.name) + ' say here?</p><div class="ui-row"><button class="ui-btn rec lg" data-k="voice">' + UI.icon('mic') + 'Say it</button><button class="ui-btn lg" data-k="say">💬 Write it</button><button class="ui-btn ghost" data-k="skip">Nothing</button></div></div>');
+      m.el.addEventListener('click', function (e) {
+        var k = e.target.closest('[data-k]'); if (!k) return; k = k.getAttribute('data-k'); m.close(); seek(from); sel = a.id;
+        if (k === 'voice') Promise.resolve(recordVoice(a.id)).then(function (ok) { if (ok) swap(); });
+        else if (k === 'say') { addBubble('say'); duo.wait = true; } else swap();
+      });
+    }
+    function swap() {
+      if (!duo || dead) return; duo.turn = 'move'; duo.wait = false; drawDuo();
+      var m = UI.modal('<div class="st-pass"><i aria-hidden="true">🔄</i><h2>Swap seats!</h2><p>The voice moves now. The mover gets to talk.</p><button class="ui-btn yellow lg" data-k="go">Our next take</button></div>');
+      m.el.addEventListener('click', function (e) { if (e.target.closest('[data-k]')) { m.close(); tab = 'actor'; item = null; drawPanel(); } });
+    }
+    /* What somebody who is stuck could do next, for the little helper (tl-helper.js). */
+    function nextStep() {
+      if (rec || playing || reel || duo) return null;
+      var q = function (s) { return view.querySelector(s); }, takes = scenes.some(function (s) { return s.actors.some(function (a) { return (a.takes || []).length; }); });
+      if (movie.title && !movie.actors.length) return scenes.length > 1 ? { el: q('[data-scene="' + (cur ? cur - 1 : 1) + '"]'), act: 'tap', say: 'Tap a scene with actors.' } : { el: q('[data-newscene]'), act: 'tap', say: 'Add a scene.' };
+      if (!movie.actors.length) return tab === 'cast' ? { el: q('[data-add]'), act: 'tap', say: 'Tap somebody to put them on the stage.' } : { el: q('[data-tab="cast"]'), act: 'tap', say: 'Open the cast.' };
+      if (!takes) {
+        if (tool !== 'rec') return { el: q('[data-tool="rec"]'), act: 'tap', say: 'Switch to Record.' };
+        var h = hits[hits.length - 1], f = frame(), r = stage.getBoundingClientRect(); if (!h) return null;
+        return { at: [r.left + (h.x + h.w / 2 - f.x) / f.w * r.width, r.top + (h.y + h.h / 2) / H * r.height], act: 'drag', by: Math.min(150, r.width * .2), say: 'Hold somebody on the stage and move them around.' };
+      }
+      if (!played) return { el: q('[data-play]'), act: 'tap', say: 'Press play to watch your take.' };
+      if (!scenes.some(function (s) { return s.bubbles.length || s.clips.some(function (c) { return c.kind === 'voice'; }); })) return tab === 'bubbles' ? { el: q('[data-addbub]'), act: 'tap', say: 'Make them say something.' } : { el: q('[data-tab="bubbles"]'), act: 'tap', say: 'Open the speech bubbles.' };
+      return scenes.length < 2 ? { el: q('[data-newscene]'), act: 'tap', say: 'Add what happens next.' } : null;
     }
     function frame() { return TL.frameOf(movie); }
     /* The stage canvas has the movie's shape (TL.FORMATS); a tall shape is capped by the window height and centred. */
@@ -465,7 +533,7 @@
       var pa = view.querySelector('[data-playall]'); pa.hidden = scenes.length < 2; pa.setAttribute('aria-pressed', String(!!reel)); pa.querySelector('.st-all-t').textContent = reel ? 'Stop' : 'Whole movie'; wrap.classList.toggle('filming', !!reel);
       view.querySelectorAll('[data-tool]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tool') === tool); });
       view.querySelectorAll('[data-rate]').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-rate') === recRate); });
-      view.querySelector('[data-undo]').disabled = !hist.length; view.querySelector('[data-redo]').disabled = !future.length;
+      view.querySelector('[data-undo]').disabled = !hist.length; view.querySelector('[data-redo]').hidden = !future.length;
       wrap.classList.toggle('move', tool === 'move');
     }
     function tip() {
@@ -534,7 +602,7 @@
       stopAll();
       if (playing || rec) return;
       if (t >= movie.dur - .05) t = 0;
-      playing = true; playFrom = t; playWall = performance.now();
+      playing = played = true; playFrom = t; playWall = performance.now();
       TL.audioCtx(); mixer = TL.mixer(sceneSound()); mixer.start(t);
       TL.preloadAudio(movie); drawTop();
     }
@@ -647,6 +715,8 @@
         : '<button class="ui-btn sm" data-a="addtitle">🔤 Put big words on this scene</button>');
       html += '<div class="tl-step">Music for the whole movie</div>' + chipsFor([['', '🔇 None']].concat(TL.MUSIC.map(function (m) { return [m.id, m.emoji + ' ' + m.name]; })), song || '', 'data-song') +
         (song ? '<label class="tl-range" style="margin-top:10px"><span>Volume</span><input type="range" min="0.05" max="1" step="0.05" value="' + (head.song.vol == null ? .3 : head.song.vol) + '" data-songvol><output>' + Math.round((head.song.vol == null ? .3 : head.song.vol) * 100) + '%</output></label>' : '');
+      html += '<div class="tl-step">Together, and what comes after</div><div class="ui-row"><button class="ui-btn sm" data-a="duo" aria-pressed="' + !!duo + '">👫 ' + (duo ? 'Stop Two of us' : 'Two of us') + '</button><button class="ui-btn sm" data-a="sequel">🍿 Make part two</button></div>' +
+        '<p class="small muted">Two of us: one moves, the other one is the voice, then you swap. Part two: a new movie with the same actors. This one stays as it is.</p>';
       return html;
     }
 
@@ -697,6 +767,7 @@
       TL.store_flag('take', true);
       UI.toast(first ? '🎬 Take saved! Press ⏮ then ▶ to watch it. Then record someone else!' : '🎬 Take saved: ' + animName(r.a, r.anim) + ' (' + (t1 - r.t0).toFixed(1) + ' s)', 'ok');
       if (first) TL.confetti();
+      if (duo) passOn(r.a, r.t0);
     }
     function ringAt(p) { var g = view.querySelector('[data-ring]'); g.hidden = false; g.style.left = p.cx + 'px'; g.style.top = p.cy + 'px'; g.style.setProperty('--p', 0);
       var s = performance.now(); (function grow() { if (g.hidden) return; var k = Math.min(100, (performance.now() - s) / 2.6); g.style.setProperty('--p', k); if (k < 100) requestAnimationFrame(grow); })(); }
@@ -883,7 +954,8 @@
         '<button class="ui-btn sm" data-a="uploadbg" style="margin-top:10px">' + UI.icon('upload') + 'Use my own picture</button>' +
         '<div class="tl-step">This scene</div><label class="tl-range"><span>Length</span><input type="range" min="5" max="' + TL.MAX_DUR + '" step="1" value="' + movie.dur + '" data-dur><output>' + TL.fmtTime(movie.dur) + '</output></label>' +
         '<label class="ui-check" style="margin-top:10px"><input type="checkbox" data-depth' + (movie.depth !== false ? ' checked' : '') + '> Characters lower on the screen stand in front</label>' +
-        '<label class="ui-check" style="margin-top:8px"><input type="checkbox" data-paths' + (showPaths ? ' checked' : '') + '> Show the picked actor\'s path</label>';
+        '<label class="ui-check" style="margin-top:8px"><input type="checkbox" data-paths' + (showPaths ? ' checked' : '') + '> Show the picked actor\'s path</label>' +
+        '<label class="ui-check" style="margin-top:8px"><input type="checkbox" data-helper' + (TL.helper.on() ? ' checked' : '') + '> The little helper shows up when I\'m stuck</label>';
     }
     /* The 3D tab: the switch (this browser) and the movie's own 3D look (saved with it: movie.look3d, see tl-3d-boot.js). */
     function panel3d() {
@@ -1021,12 +1093,12 @@
     }
     function recordVoice(actorId) {
       var from = t;
-      TL.voiceDialog({ actors: movie.actors.map(function (a) { return { id: a.id, name: a.name }; }), actor: actorId || sel,
+      return TL.voiceDialog({ actors: movie.actors.map(function (a) { return { id: a.id, name: a.name }; }), actor: actorId || sel,
         onStart: function () { from = t; playing = true; playFrom = t; playWall = performance.now(); drawTop(); },
         onStop: function () { playing = false; t = from; needs = true; movePlayhead(); drawTop(); } }).then(function (r) {
-        if (!r) return;
+        if (!r) return false;
         assets.unshift(r.asset); TL.store_flag('voice', true);
-        addClip(r.asset.id, 'voice', { t: Math.round(from * 20) / 20, actor: r.actor, rate: r.rate, fx: r.fx || '' });
+        return addClip(r.asset.id, 'voice', { t: Math.round(from * 20) / 20, actor: r.actor, rate: r.rate, fx: r.fx || '' }).then(function () { return true; });
       });
     }
 
@@ -1086,13 +1158,16 @@
       var act = g('data-a'); if (!act) return;
       if (act === 'sceneleft' || act === 'sceneright') { moveScene(act === 'sceneleft' ? -1 : 1); return; }
       if (act === 'scenecopy') { change(function () { var c = TL.dressScene(TL.clone(TL.joinMovie({}, [movie])), head); scenes.splice(cur + 1, 0, c); cur++; movie = c; }); drawStrip(); UI.toast('Copied. Now change what happens!', 'ok'); return; }
-      if (act === 'scenedel') { change(function () { scenes.splice(cur, 1); cur = Math.max(0, cur - 1); movie = scenes[cur]; t = 0; fixSel(); }); drawStrip(); tip(); UI.toast('Scene removed. Undo ↩ brings it back.'); return; }
+      if (act === 'duo') { duo = duo ? null : { turn: 'move' }; drawDuo(); drawPanel(); if (duo) { tab = 'actor'; drawPanel(); UI.toast('👫 One of you moves, the other one is the voice.'); } return; }
+      if (act === 'duoswap' && duo) { duo.turn = duo.turn === 'move' ? 'voice' : 'move'; duo.wait = false; drawDuo(); return; }
+      if (act === 'sequel') { b.disabled = true; pause(); save().then(function () { return TL.makeSequel(head.id); }).then(function (id) { UI.toast('🍿 Part two! Everybody is here again.', 'ok'); UI.go('studio', id); }).catch(function (x) { b.disabled = false; UI.toast((x && x.message) || 'That didn\'t work. Please try again.', 'error'); }); return; }
+      if (act === 'scenedel') { TL.bin.put('scene', { name: head.name + ': ' + sceneName(movie, cur).replace(/^\S+ (?=[A-Z])/, ''), movie: head.id, at: cur, scene: TL.joinMovie({}, [movie]), thumb: pic(movie) }).catch(function (x) { console.warn('bin', x); }); change(function () { scenes.splice(cur, 1); cur = Math.max(0, cur - 1); movie = scenes[cur]; t = 0; fixSel(); }); drawStrip(); tip(); UI.toast('Scene removed. Undo ↩ brings it back, and it waits in the bin for ' + TL.bin.DAYS + ' days.'); return; }
       if (act === 'addtitle') { change(function () { movie.title = { text: cur === 0 ? head.name : 'Meanwhile...', by: '', style: 'big' }; }); return; }
       if (act === 'deltitle') { change(function () { delete movie.title; }); return; }
       if (act === '3don') { TL.r3d.set(true); drawPanel(); needs = true; return; }
       if (act === '3dreset') { change(function () { delete movie.look3d; }); return; }
       if (act === 'shape') { item = null; tab = 'scene'; drawPanel(); drawTimeline(); var sh = view.querySelector('#st-shape'); if (sh && sh.scrollIntoView) sh.scrollIntoView({ block: 'nearest' }); var on = view.querySelector('[data-format].on'); if (on) on.focus(); }
-      else if (act === 'closeitem') { item = null; tab = sel ? 'actor' : 'bubbles'; drawPanel(); drawTimeline(); }
+      else if (act === 'closeitem') { if (duo && duo.wait) setTimeout(swap, 0); item = null; tab = sel ? 'actor' : 'bubbles'; drawPanel(); drawTimeline(); }
       else if (act === 'delitem' && it) {
         change(function () {
           if (item.type === 'take') movie.actors.forEach(function (x) { x.takes = (x.takes || []).filter(function (k) { return k !== it; }); });
@@ -1140,6 +1215,7 @@
       var el = e.target, a = sel && actorById(sel), it = findItem();
       if (el.matches('[data-idle]') && a) change(function () { a.idle = el.value; });
       else if (el.matches('[data-depth]')) change(function () { movie.depth = el.checked; });
+      else if (el.matches('[data-helper]')) TL.helper.set(el.checked);
       else if (el.matches('[data-paths]')) { showPaths = el.checked; needs = true; }
       else if (el.matches('[data-3don]')) { TL.r3d.set(el.checked); drawPanel(); needs = true; }
       else if (el.matches('[data-clipactor]') && it) change(function () { it.actor = el.value || null; });
@@ -1157,11 +1233,13 @@
       else if (e.key === 'ArrowLeft') seek(t - (e.shiftKey ? 1 : .1));
     }
     document.addEventListener('keydown', onKey);
+    function away() { if (document.hidden && dirty && movie) save().catch(function () {}); }  // a tablet that is put down or a tab that closes
+    document.addEventListener('visibilitychange', away);
     window.TL_STUDIO = {  // for tests: hold-to-record without a mouse
       doc: function () { return doc(); }, go: function (i) { goScene(i); }, add: function (k) { addScene(k); }, all: playAll,
       state: function () { return { t: t, scene: cur, scenes: scenes.length, all: !!reel, movie: movie, sel: sel, rec: !!rec, hits: hits, frame: movie ? frame() : null }; },
       setFormat: function (id) { setFormat(id); },
-      seek: seek
+      seek: seek, help: function () { help.now(); }, duo: passOn
     };
 
     /* ---------------------------------------------------------------- load */
@@ -1174,12 +1252,13 @@
       TL.missionState(doc()).forEach(function (m) { missionDone[m.id] = m.done; });
       myChars = r[1]; chars = TL.charMap(myChars); assets = r[2];
       if (movie.actors[0]) sel = movie.actors[0].id;
-      drawPage(); wireTimeline();
+      drawPage(); wireTimeline(); help = TL.helper(view, nextStep);
+      TL.steps.get('movie:' + head.id).then(function (r) { if (r && !hist.length && !dirty && r.now === TL.sig(doc())) { hist = r.hist || []; future = r.future || []; drawTop(); } });
       raf = requestAnimationFrame(loop);
       return Promise.all([TL.loadPictures(doc()), TL.preloadAudio(doc())]).then(function () { needs = true; scenes.forEach(function (s) { if (TL.assetIndex[s.bg]) s._pic = null; }); drawStrip(); drawTimeline(); });
     });
     return { ready: ready, destroy: function () {
-      dead = true; cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(saveT); document.removeEventListener('keydown', onKey); window.removeEventListener('tl3d', on3d);
+      dead = true; if (help) help.destroy(); document.removeEventListener('visibilitychange', away); cancelAnimationFrame(raf); clearTimeout(holdT); clearTimeout(saveT); document.removeEventListener('keydown', onKey); window.removeEventListener('tl3d', on3d);
       if (mixer) mixer.stop(); TL.stopPreview(); if (ro) ro.disconnect(); delete window.TL_STUDIO;
       if (dirty && movie) save().catch(function () { UI.toast('Your last change could not be saved. Open it again and retry.', 'error'); });
     } };

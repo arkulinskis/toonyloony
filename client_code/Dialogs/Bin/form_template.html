@@ -1,0 +1,10 @@
+<div class="ui dlg">
+  <anvil-component type="Label" name="title_label" prop:text="The bin" prop:role='["dlg-title"]'></anvil-component>
+  <anvil-component type="Label" name="note_label" prop:role='["fine-print"]'></anvil-component>
+  <div class="cl-bin"><anvil-component type="RepeatingPanel" name="things_panel" prop:item_template="ToonyLoony.Items.BinRow" prop:role='["contents"]'></anvil-component></div>
+  <anvil-component type="Label" name="empty_label" prop:text="Nothing in here."></anvil-component>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="empty_button" prop:text="Empty the bin" prop:role='["btn", "btn-ghost"]'></anvil-component>
+    <anvil-component type="Button" name="close_button" prop:text="Close" prop:role='["btn"]'></anvil-component>
+  </div>
+</div>

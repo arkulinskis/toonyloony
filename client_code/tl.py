@@ -167,6 +167,20 @@ def open_backup():
     return c
 
 
+def open_bin():
+    """The bin (deleted characters, movies, scenes). True when something came back."""
+    from .Dialogs.Bin import Bin
+    return bool(alert(Bin(), buttons=[], role="app-dialog", dismissible=False))
+
+
+def sequel(movie_id):
+    """Part two of a movie, opened in the studio."""
+    new_id = attempt(lambda: TL.makeSequel(movie_id))
+    if new_id:
+        state.toast("🍿 Part two! Everybody is here again.", "ok")
+        router.go("studio", str(new_id))
+
+
 def create_character():
     """Pick a body type, save the new character, open the builder (TL.createCharacter does the work)."""
     TL.createCharacter()

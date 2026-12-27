@@ -27,7 +27,7 @@
 
       <div class="tl-sec">
         <h2>🎬 My movies</h2>
-        <anvil-component type="Button" name="new_movie_small" prop:text="New movie" prop:role='["btn", "btn-sm", "ic-plus"]'></anvil-component>
+        <div class="hm-links"><a anvil:dom-node="class_link" href="#join">I have a class code</a><button type="button" class="tl-linkbtn" anvil:name="bin_link" anvil:on-dom:click="self.bin_click">🗑️ Bin</button></div>
       </div>
       <div class="tl-tiles hm-movies">
         <anvil-component type="RepeatingPanel" name="movies_panel" prop:item_template="ToonyLoony.Items.MovieTile" prop:role='["contents"]'></anvil-component>

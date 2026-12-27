@@ -1,6 +1,7 @@
 <div class="ui dlg">
   <div class="tl-modal-h"><span class="big" aria-hidden="true">🧍</span><anvil-component type="Label" name="title_label" prop:text="Pick a body type" prop:role='["dlg-title"]'></anvil-component></div>
   <p class="muted">You can change everything about it next: head, face, clothes, colours and size.</p>
+  <a class="cl-paper" href="#paper" anvil:on-dom:click="self.paper_click"><span aria-hidden="true">✏️</span><b>Draw it on paper</b><span>Draw, take a photo, cut it out</span></a>
   <div class="tl-pickgrid">
     <anvil-component type="RepeatingPanel" name="starters_panel" prop:item_template="ToonyLoony.Items.Pick" prop:role='["contents"]'></anvil-component>
   </div>

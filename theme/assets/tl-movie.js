@@ -265,7 +265,7 @@
     try { return TL.movieCanvas(movie, chars, t, 320, 180).toDataURL('image/jpeg', .72); } catch (e) { return null; }
   };
   /* Characters a movie needs, from a list of the user's own (presets are built in). */
-  TL.charMap = function (list) { var m = {}; (list || []).forEach(function (c) { m[c.id] = c; }); return m; };
+  TL.charMap = function (list) { var m = {}; (list || []).forEach(function (c) { m[c.id] = c; }); if (TL.loadPaper) TL.loadPaper(list); return m; };
 
   /* ------------------------------------------------------------------ the player (Watch page, Theater, previews) */
   TL.player = function (host, movie, chars, opts) {
