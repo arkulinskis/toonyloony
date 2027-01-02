@@ -49,7 +49,7 @@ class Shell(ShellTemplate):
         self.tab_profile.visible = bool(me)
         self.tab_signin.visible = not me
         self.menu.visible = False
-        state.set_attr(self.brand, "href", "#home" if me else "#landing")
+        state.set_attr(self.brand, "href", "#landing")  # signed in too: the icon always opens the landing page
         links = [{"page": p, "label": label, "icon": icon, "on": p == page} for p, label, icon in router.NAV] if in_app else []
         self.nav_panel.items = links
         self.tab_panel.items = links
